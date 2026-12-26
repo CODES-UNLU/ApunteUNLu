@@ -2,11 +2,10 @@
 import Bell from '@lucide/astro/icons/bell';
 import ChevronRight from '@lucide/astro/icons/chevron-right';
 import CircleUser from '@lucide/astro/icons/circle-user';
+import GraduationCap from '@lucide/astro/icons/graduation-cap';
 import Moon from '@lucide/astro/icons/moon';
-import Settings from '@lucide/astro/icons/settings';
 import Sun from '@lucide/astro/icons/sun';
 import Upload from '@lucide/astro/icons/upload';
-import UsersRound from '@lucide/astro/icons/users-round';
 
 interface Props {
 	/** Dónde está el usuario. Se muestra en el centro de la barra. */
@@ -66,7 +65,7 @@ const esInicio = Astro.url.pathname === '/';
 					</a>
 				)
 			}
-			<!-- Los cinco arrancan ocultos: se muestran al saber si hay sesión -->
+			<!-- Los accesos de la cuenta arrancan ocultos: se muestran al saber si hay sesión -->
 			{
 				navegacion && (
 					<a
@@ -79,24 +78,6 @@ const esInicio = Astro.url.pathname === '/';
 					</a>
 				)
 			}
-			<a
-				id="ir-al-panel"
-				href="/panel"
-				aria-label="Panel de administración"
-				hidden
-				class="grid size-11 place-items-center rounded transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white lg:size-10 [&[hidden]]:hidden"
-			>
-				<Settings class="size-5" />
-			</a>
-			<a
-				id="ir-a-miembros"
-				href="/miembros"
-				aria-label="Miembros de mi centro"
-				hidden
-				class="grid size-11 place-items-center rounded transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white lg:size-10 [&[hidden]]:hidden"
-			>
-				<UsersRound class="size-5" />
-			</a>
 			<a
 				id="ir-a-notificaciones"
 				href="/notificaciones"
@@ -115,12 +96,30 @@ const esInicio = Astro.url.pathname === '/';
 			<button
 				id="mi-cuenta"
 				type="button"
-				aria-label="Mi cuenta y mis carreras"
+				aria-label="Mi cuenta"
+				popovertarget="menu-cuenta"
 				hidden
 				class="grid size-11 cursor-pointer place-items-center rounded transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white lg:size-10 [&[hidden]]:hidden"
 			>
 				<CircleUser class="size-5" />
 			</button>
+			<div
+				id="menu-cuenta"
+				popover
+				class="fixed inset-auto top-16 right-2 mt-1 w-64 max-w-[calc(100vw-1rem)] rounded-md border border-neutral-200 bg-white py-1 text-neutral-900 shadow-lg dark:border-neutral-700 dark:bg-noche-superficie dark:text-neutral-200"
+			>
+				<p class="border-b border-neutral-200 px-4 py-2 text-sm break-words text-neutral-600 dark:border-neutral-700 dark:text-neutral-400">
+					Entraste como <strong data-email></strong>
+				</p>
+				<button
+					type="button"
+					data-carreras
+					class="flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 text-left font-medium transition hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 dark:hover:bg-neutral-800 dark:focus-visible:outline-brand-300"
+				>
+					<GraduationCap class="size-5" />
+					Mis carreras
+				</button>
+			</div>
 			<button
 				id="cambiar-modo"
 				type="button"
@@ -136,7 +135,7 @@ const esInicio = Astro.url.pathname === '/';
 </header>
 
 <script>
-	import { centrosQueConduce, esAdministrador, obtenerUsuario } from '../scripts/sesion';
+	import { obtenerUsuario } from '../scripts/sesion';
 
 	const boton = document.querySelector<HTMLButtonElement>('#cambiar-modo')!;
 	const raiz = document.documentElement;
@@ -153,7 +152,11 @@ const esInicio = Astro.url.pathname === '/';
 	});
 
 	const cuenta = document.querySelector<HTMLButtonElement>('#mi-cuenta')!;
-	cuenta.addEventListener('click', () => window.dispatchEvent(new CustomEvent('apuntes:abrir-carreras')));
+	const menu = document.querySelector<HTMLElement>('#menu-cuenta')!;
+	menu.querySelector('[data-carreras]')!.addEventListener('click', () => {
+		menu.hidePopover();
+		window.dispatchEvent(new CustomEvent('apuntes:abrir-carreras'));
+	});
 
 	const notificaciones = document.querySelector<HTMLElement>('#ir-a-notificaciones')!;
 	function mostrarPendientes(cantidad: number) {
@@ -167,12 +170,10 @@ const esInicio = Astro.url.pathname === '/';
 	obtenerUsuario()
 		.then((usuario) => {
 			document.querySelector('#ingresar')?.toggleAttribute('hidden', !!usuario);
-			document.querySelector<HTMLElement>('#ir-al-panel')!.hidden = !esAdministrador(usuario);
-			document.querySelector<HTMLElement>('#ir-a-miembros')!.hidden =
-				esAdministrador(usuario) || centrosQueConduce(usuario).length === 0; // Los administradores entran desde el panel.
 			notificaciones.hidden = !usuario;
 			mostrarPendientes(usuario?.invitacionesPendientes ?? 0);
 			cuenta.hidden = !usuario;
+			menu.querySelector('[data-email]')!.textContent = usuario?.email ?? '';
 		})
 		.catch(() => {
 			// Sin API no se puede ingresar, pero el sitio se usa igual.

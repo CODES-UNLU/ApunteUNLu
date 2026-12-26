@@ -1,6 +1,6 @@
 ---
 // Pide las carreras que cursa el usuario. Se abre solo al iniciar sesión si todavía no eligió ninguna,
-// después de la bienvenida y los términos. También se abre desde el botón de cuenta de la barra superior.
+// después de la bienvenida y los términos. También se abre desde el menú de cuenta de la barra superior.
 import { grupos } from '../data/carreras';
 
 interface Props {
@@ -30,7 +30,7 @@ const foco =
 
 	<form class="flex min-h-0 flex-1 flex-col">
 		<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
-			<p class="leading-relaxed">Elegí una o dos, que es el máximo que se puede cursar a la vez. Las podés cambiar cuando quieras desde el botón de tu cuenta.</p>
+			<p class="leading-relaxed">Elegí una o dos, que es el máximo que se puede cursar a la vez. Las podés cambiar cuando quieras desde el menú de tu cuenta.</p>
 			{
 				grupos.map((grupo) => (
 					<fieldset data-tipo={grupo.titulo} class="mt-5" hidden>
@@ -43,16 +43,6 @@ const foco =
 				<p class="text-sm break-words text-neutral-600 dark:text-neutral-400">
 					Entraste como <strong data-email></strong>
 				</p>
-				<button
-					type="button"
-					data-salir
-					class:list={[
-						'min-h-11 cursor-pointer font-medium text-brand-700 underline underline-offset-4 dark:text-brand-300',
-						foco,
-					]}
-				>
-					Cerrar sesión
-				</button>
 			</div>
 		</div>
 
@@ -92,11 +82,10 @@ const foco =
 
 <script>
 	import type { CarreraListada, UsuarioActual } from '@apunteunlu/shared';
-	import { obtenerUsuario } from '../scripts/sesion';
+	import { CARRERAS_POSPUESTO as POSPUESTO, obtenerUsuario } from '../scripts/sesion';
 
 	/** Máximo de carreras simultáneas (artículo 14, Resolución HCS N° 446/25). La API también lo controla. */
 	const MAXIMO = 2;
-	const POSPUESTO = 'carreras_pospuesto';
 	const raiz = document.documentElement;
 	const modal = document.querySelector<HTMLDialogElement>('#modal-carreras')!;
 	const formulario = modal.querySelector('form')!;
@@ -178,17 +167,6 @@ const foco =
 			sessionStorage.setItem(POSPUESTO, '1');
 		} catch {
 			// Si el navegador bloquea el almacenamiento, se vuelve a pedir en la próxima página.
-		}
-	});
-
-	modal.querySelector('[data-salir]')!.addEventListener('click', async () => {
-		try {
-			const respuesta = await fetch('/api/auth/logout', { method: 'POST' });
-			if (!respuesta.ok) throw new Error();
-			sessionStorage.removeItem(POSPUESTO);
-			location.reload();
-		} catch {
-			error.textContent = 'No pudimos cerrar la sesión. Probá de nuevo.';
 		}
 	});
 
