@@ -4,14 +4,27 @@
   "workspaces": {
     "": {
       "name": "apunteunlu",
+    },
+    "apps/web": {
+      "name": "@apunteunlu/web",
+      "version": "0.0.1",
       "dependencies": {
+        "@apunteunlu/shared": "workspace:*",
         "@tailwindcss/vite": "^4.3.5",
         "astro": "^7.5.3",
         "tailwindcss": "^4.3.5",
       },
     },
+    "packages/shared": {
+      "name": "@apunteunlu/shared",
+      "version": "0.0.1",
+    },
   },
   "packages": {
+    "@apunteunlu/shared": ["@apunteunlu/shared@workspace:packages/shared"],
+
+    "@apunteunlu/web": ["@apunteunlu/web@workspace:apps/web"],
+
     "@astrojs/compiler-binding": ["@astrojs/compiler-binding@0.6.0", "", { "optionalDependencies": { "@astrojs/compiler-binding-android-arm64": "0.6.0", "@astrojs/compiler-binding-darwin-arm64": "0.6.0", "@astrojs/compiler-binding-darwin-x64": "0.6.0", "@astrojs/compiler-binding-linux-arm64-gnu": "0.6.0", "@astrojs/compiler-binding-linux-arm64-musl": "0.6.0", "@astrojs/compiler-binding-linux-x64-gnu": "0.6.0", "@astrojs/compiler-binding-linux-x64-musl": "0.6.0", "@astrojs/compiler-binding-wasm32-wasi": "0.6.0", "@astrojs/compiler-binding-win32-arm64-msvc": "0.6.0", "@astrojs/compiler-binding-win32-x64-msvc": "0.6.0" } }, "sha512-csYKhihkwCtFzFO6K26sGWUYSCogtvfsIX0L19gh8JiESFXI3iZS1ePF8z9ZJBfWBMDP8eXvASqHysRzM4rvOg=="],
 
     "@astrojs/compiler-binding-android-arm64": ["@astrojs/compiler-binding-android-arm64@0.6.0", "", { "os": "android", "cpu": "arm64" }, "sha512-XfQpz6vYNVytUXYpb5J+dTl466cG5B6I7azuifccZT41DQwkDBoYgZW5Z1J2qmmYsU8FZR1d7RT6EGJV+5YM8w=="],

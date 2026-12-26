@@ -4,7 +4,7 @@ Qué hacía ApunteUNLu y con qué reglas antes de quitar Supabase para pasar a o
 
 - **Fecha:** 25/12/2026.
 - **Último commit de referencia:** `b4b1059`. Todo el código y el SQL que se mencionan acá se pueden recuperar desde ahí, por ejemplo con `git show b4b1059:src/lib/sesion.ts`.
-- **Situación:** Supabase ya se quitó del repo, junto con el inicio de sesión, los roles y `supabase/`. Lo que sigue describe el estado en ese commit; `src/data/` se conserva.
+- **Situación:** Supabase ya se quitó del repo, junto con el inicio de sesión, los roles y `supabase/`. Lo que sigue describe el estado en ese commit; `apps/web/src/data/` se conserva.
 - **Alcance:** describe lo que dice el repo. No se comparó con la base real, así que no hay constancia de que todas las migraciones estén aplicadas.
 
 ## Estado al quitar Supabase
@@ -49,7 +49,7 @@ Son independientes de la tecnología.
 | De referencia | De 3 a 5 años | Se publica después del reciente |
 | Años anteriores | Más de 5 años | Se publica sólo si tiene un valor especial. Si no, se guarda en un archivo aparte |
 
-Los nombres son neutros a propósito: describen el momento del material, no su valor. Estas reglas hoy son sólo texto en `src/pages/subir.astro`; ningún código las aplica.
+Los nombres son neutros a propósito: describen el momento del material, no su valor. Estas reglas hoy son sólo texto en `apps/web/src/pages/subir.astro`; ningún código las aplica.
 
 ## Control de sesión en el sitio
 
@@ -110,7 +110,7 @@ Se aplicaban con RLS y la función `es_administrador()`. Un trigger (`al_crear_u
 
 1 carrera, 2 planes, 88 materias (81 en planes y 7 optativas), 85 vínculos entre plan y materia (43 del 17.14 y 42 del 17.13) y 37 equivalencias.
 
-La fuente de verdad son los JSON de `src/data/`, **que no dependen de Supabase y hay que conservar**. Tienen además datos que nunca se pasaron a la base: correlativas, carga horaria, año y notas. Las reglas de lectura y las cuatro equivalencias rotas están en [`planes-y-equivalencias.md`](planes-y-equivalencias.md).
+La fuente de verdad son los JSON de `apps/web/src/data/`, **que no dependen de Supabase y hay que conservar**. Tienen además datos que nunca se pasaron a la base: correlativas, carga horaria, año y notas. Las reglas de lectura y las cuatro equivalencias rotas están en [`planes-y-equivalencias.md`](planes-y-equivalencias.md).
 
 ## Descartado: verificación por legajo
 

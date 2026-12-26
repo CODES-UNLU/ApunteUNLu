@@ -1,23 +1,23 @@
 {
   "name": "apunteunlu",
-  "type": "module",
-  "version": "0.0.1",
+  "private": true,
   "license": "MIT",
   "packageManager": "bun@1.4.5",
   "engines": {
     "bun": ">=1.4.5"
   },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "astro dev",
+    "dev": "bun run --cwd apps/web dev",
+    "dev:api": "dotnet watch --project apps/api",
     "check:agentes": "bun scripts/check-agentes.mjs",
     "prebuild": "bun run check:agentes",
-    "build": "astro build",
-    "preview": "astro preview",
-    "astro": "astro"
-  },
-  "dependencies": {
-    "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.5.3",
-    "tailwindcss": "^4.3.5"
+    "build": "bun run --cwd apps/web build",
+    "build:api": "dotnet build apps/api",
+    "preview": "bun run --cwd apps/web preview",
+    "astro": "bun run --cwd apps/web astro"
   }
 }
