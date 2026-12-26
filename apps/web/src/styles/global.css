@@ -76,8 +76,13 @@
 }
 
 /* Hasta aceptar los términos sólo se ve el modal (ver ModalTerminos.astro). */
-.sin-aceptar body > :not(#modal-terminos) {
+.sin-aceptar body > :not(#modal-terminos):not(#pantalla-bienvenida) {
   display: none !important;
+}
+
+/* Mientras corre la animación de primera visita, el modal espera afuera. */
+.intro-activa body {
+  overflow: hidden;
 }
 
 /* Los íconos no se achican cuando el texto de al lado es largo. */

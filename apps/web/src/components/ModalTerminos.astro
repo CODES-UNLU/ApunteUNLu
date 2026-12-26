@@ -61,8 +61,15 @@ import { VERSION_TERMINOS } from '../data/terminos';
 	const modal = document.querySelector<HTMLDialogElement>('#modal-terminos')!;
 	const rechazo = document.querySelector<HTMLElement>('#aviso-rechazo')!;
 	const pendiente = () => raiz.classList.contains('sin-aceptar');
+	const abrirSiPendiente = () => {
+		if (pendiente() && !modal.open) modal.showModal();
+	};
 
-	if (pendiente()) modal.showModal();
+	if (raiz.classList.contains('intro-activa')) {
+		window.addEventListener('apuntes:intro-terminada', abrirSiPendiente, { once: true });
+	} else {
+		abrirSiPendiente();
+	}
 
 	// Escape no alcanza para saltearlo: si se cierra sin aceptar, se vuelve a abrir.
 	modal.addEventListener('cancel', (evento) => evento.preventDefault());

@@ -4,6 +4,7 @@ import Header from '../components/Header.astro';
 import Navegacion from '../components/Navegacion.astro';
 import Footer from '../components/Footer.astro';
 import ModalTerminos from '../components/ModalTerminos.astro';
+import PantallaBienvenida from '../components/PantallaBienvenida.astro';
 import { VERSION_TERMINOS } from '../data/terminos';
 
 interface Props {
@@ -36,6 +37,8 @@ const {
 		<script is:inline>
 			try {
 				if (localStorage.getItem('modo') === 'oscuro') document.documentElement.classList.add('dark');
+				// Se muestra una vez por sesión mientras no haya inicio de sesión activo.
+				if (sessionStorage.getItem('intro_vista') !== '1') document.documentElement.classList.add('intro-activa');
 			} catch {}
 		</script>
 		{
@@ -62,6 +65,7 @@ const {
 	<body
 		class="min-h-dvh bg-neutral-100 font-sans text-neutral-900 antialiased dark:bg-noche-fondo dark:text-neutral-200"
 	>
+		<PantallaBienvenida />
 		{pedirTerminos && <ModalTerminos />}
 		<Header ubicacion={ubicacion} volver={volver} />
 		<Navegacion />

@@ -1,0 +1,456 @@
+---
+// Animación de bienvenida que se muestra una vez por sesión (en `sessionStorage`)
+// mientras no exista un inicio de sesión activo. La clase `intro-activa` la agrega
+// Layout.astro antes del primer dibujado; si ya se vio en la sesión, queda oculta.
+import BookOpen from '@lucide/astro/icons/book-open';
+
+const letras = 'Apuntes'.split('');
+---
+
+<div
+	id="pantalla-bienvenida"
+	role="region"
+	aria-label="Bienvenida a Apuntes"
+	class="intro-overlay"
+>
+	<!-- Fondo de luz atmosférica (aurora verde + acento teal suave) -->
+	<div class="intro-orb intro-orb-1" aria-hidden="true"></div>
+	<div class="intro-orb intro-orb-2" aria-hidden="true"></div>
+	<div class="intro-orb intro-orb-3" aria-hidden="true"></div>
+
+	<!-- Trama sutil tipo hoja cuadriculada que se desvanece hacia los bordes -->
+	<div class="intro-grid" aria-hidden="true"></div>
+
+	<!-- Anillos de luz concéntricos detrás del emblema -->
+	<div class="intro-ring intro-ring-1" aria-hidden="true"></div>
+	<div class="intro-ring intro-ring-2" aria-hidden="true"></div>
+
+	<!-- Botón discreto para saltear -->
+	<button
+		id="intro-saltar"
+		type="button"
+		class="intro-skip min-h-11 rounded-full border border-white/20 bg-white/5 px-4 text-sm font-medium text-white/85 backdrop-blur-xs transition hover:border-white/40 hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+	>
+		Saltar
+	</button>
+
+	<!-- Contenido central -->
+	<div class="relative z-10 flex w-full max-w-xl flex-col items-center px-6 text-center">
+		<!-- Emblema con ícono de Lucide (sin logos ni escudos) -->
+		<div class="intro-emblema mb-6 grid size-16 place-items-center rounded-2xl border border-white/25 bg-white/10 text-white shadow-2xl shadow-brand-950/60 backdrop-blur-md sm:mb-7 sm:size-20 sm:rounded-3xl">
+			<BookOpen class="size-8 sm:size-10" aria-hidden="true" />
+		</div>
+
+		<!-- Título animado letra por letra (no es h1 para respetar la semántica de cada página) -->
+		<p
+			class="intro-titulo flex items-baseline justify-center font-display text-5xl font-bold tracking-tight text-white sm:text-7xl"
+			aria-label="Apuntes"
+		>
+			{
+				letras.map((letra, i) => (
+					<span class="intro-letra-wrap" aria-hidden="true">
+						<span class="intro-letra" style={`--i: ${i};`}>
+							{letra}
+						</span>
+					</span>
+				))
+			}
+		</p>
+
+		<!-- Línea luminosa que se dibuja desde el centro -->
+		<div class="intro-linea my-4 h-px w-32 sm:my-5 sm:w-44" aria-hidden="true"></div>
+
+		<!-- Subtítulo contextual -->
+		<p class="intro-subtitulo text-xs font-medium tracking-[0.2em] text-brand-100 uppercase sm:text-sm sm:tracking-[0.26em]">
+			Universidad Nacional de Luján
+		</p>
+
+		<!-- Aviso explícito obligatorio: no es oficial -->
+		<p class="intro-aviso mt-6 rounded-full border border-white/15 bg-brand-950/45 px-4 py-2 text-xs leading-snug text-white/90 backdrop-blur-sm sm:mt-7 sm:text-sm">
+			Sitio no oficial de la UNLu · Desarrollado por el CODES
+		</p>
+	</div>
+
+	<!-- Barra fina de progreso inferior -->
+	<div class="intro-barra-wrap" aria-hidden="true">
+		<div class="intro-barra"></div>
+	</div>
+</div>
+
+<style>
+	.intro-overlay {
+		position: fixed;
+		inset: 0;
+		z-index: 100;
+		display: none;
+		align-items: center;
+		justify-content: center;
+		overflow: hidden;
+		background:
+			radial-gradient(ellipse 120% 90% at 50% 45%, #006633 0%, #004322 52%, #002412 100%);
+		color: #ffffff;
+		clip-path: inset(0 0 0 0);
+		transition:
+			clip-path 0.85s cubic-bezier(0.76, 0, 0.24, 1),
+			opacity 0.65s ease;
+	}
+
+	:global(html.intro-activa) .intro-overlay {
+		display: flex;
+	}
+
+	.intro-overlay.saliendo {
+		clip-path: inset(0 0 100% 0);
+		pointer-events: none;
+	}
+
+	/* Orbes atmosféricos */
+	.intro-orb {
+		position: absolute;
+		border-radius: 9999px;
+		filter: blur(70px);
+		pointer-events: none;
+		opacity: 0;
+		animation: intro-orb-in 1.4s ease forwards;
+	}
+
+	.intro-orb-1 {
+		width: 18rem;
+		height: 18rem;
+		top: -4rem;
+		left: -4rem;
+		background: #2b8056;
+		animation:
+			intro-orb-in 1.2s ease forwards,
+			intro-float-a 7s ease-in-out infinite alternate;
+	}
+
+	.intro-orb-2 {
+		width: 16rem;
+		height: 16rem;
+		right: -5rem;
+		bottom: -3rem;
+		background: rgba(57, 192, 195, 0.42);
+		animation:
+			intro-orb-in 1.4s 0.15s ease forwards,
+			intro-float-b 8s ease-in-out infinite alternate;
+	}
+
+	.intro-orb-3 {
+		width: 22rem;
+		height: 22rem;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		background: radial-gradient(circle, rgba(134, 185, 159, 0.32) 0%, transparent 70%);
+		animation: intro-pulse-glow 3.4s ease-in-out infinite;
+	}
+
+	@media (min-width: 640px) {
+		.intro-orb-1 {
+			width: 28rem;
+			height: 28rem;
+		}
+		.intro-orb-2 {
+			width: 26rem;
+			height: 26rem;
+		}
+		.intro-orb-3 {
+			width: 38rem;
+			height: 38rem;
+		}
+	}
+
+	/* Trama cuadriculada sutil */
+	.intro-grid {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background-image:
+			linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+			linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+		background-size: 40px 40px;
+		mask-image: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.85) 0%, transparent 72%);
+		-webkit-mask-image: radial-gradient(circle at 50% 48%, rgba(0, 0, 0, 0.85) 0%, transparent 72%);
+		opacity: 0;
+		animation: intro-fade-in 1.2s 0.1s ease forwards;
+	}
+
+	/* Anillos expansivos */
+	.intro-ring {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		border-radius: 9999px;
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		pointer-events: none;
+		transform: translate(-50%, -50%) scale(0.5);
+		opacity: 0;
+	}
+
+	.intro-ring-1 {
+		width: 18rem;
+		height: 18rem;
+		animation: intro-ring-expand 2.6s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+	}
+
+	.intro-ring-2 {
+		width: 26rem;
+		height: 26rem;
+		animation: intro-ring-expand 3s cubic-bezier(0.16, 1, 0.3, 1) 0.35s forwards;
+	}
+
+	@media (min-width: 640px) {
+		.intro-ring-1 {
+			width: 26rem;
+			height: 26rem;
+		}
+		.intro-ring-2 {
+			width: 38rem;
+			height: 38rem;
+		}
+	}
+
+	/* Botón saltar */
+	.intro-skip {
+		position: absolute;
+		top: max(1rem, env(safe-area-inset-top));
+		right: max(1rem, env(safe-area-inset-right));
+		z-index: 20;
+		opacity: 0;
+		cursor: pointer;
+		animation: intro-fade-in 0.5s ease 0.4s forwards;
+	}
+
+	/* Emblema */
+	.intro-emblema {
+		opacity: 0;
+		transform: scale(0.65) translateY(14px);
+		animation: intro-emblema-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+	}
+
+	/* Letras de "Apuntes" */
+	.intro-titulo {
+		text-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+	}
+
+	.intro-letra-wrap {
+		display: inline-block;
+		overflow: hidden;
+		padding-bottom: 0.08em;
+		margin-bottom: -0.08em;
+	}
+
+	.intro-letra {
+		display: inline-block;
+		opacity: 0;
+		transform: translateY(115%);
+		filter: blur(8px);
+		animation: intro-letra-in 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+		animation-delay: calc(0.42s + var(--i) * 0.065s);
+	}
+
+	/* Línea luminosa */
+	.intro-linea {
+		background: linear-gradient(
+			90deg,
+			rgba(255, 255, 255, 0) 0%,
+			rgba(255, 255, 255, 0.85) 35%,
+			rgba(57, 192, 195, 0.95) 65%,
+			rgba(255, 255, 255, 0) 100%
+		);
+		transform: scaleX(0);
+		opacity: 0;
+		animation: intro-linea-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) 1.05s forwards;
+	}
+
+	/* Subtítulo UNLu */
+	.intro-subtitulo {
+		opacity: 0;
+		transform: translateY(12px);
+		animation: intro-rise-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) 1.25s forwards;
+	}
+
+	/* Aviso no oficial */
+	.intro-aviso {
+		opacity: 0;
+		transform: translateY(10px);
+		animation: intro-rise-in 0.8s cubic-bezier(0.16, 1, 0.3, 1) 1.55s forwards;
+	}
+
+	/* Barra de progreso inferior */
+	.intro-barra-wrap {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		height: 3px;
+		background: rgba(255, 255, 255, 0.1);
+		overflow: hidden;
+	}
+
+	.intro-barra {
+		height: 100%;
+		width: 100%;
+		transform-origin: left;
+		transform: scaleX(0);
+		background: linear-gradient(90deg, #86b99f 0%, #ffffff 55%, #39c0c3 100%);
+		animation: intro-progress 3.3s cubic-bezier(0.4, 0, 0.2, 1) 0.1s forwards;
+	}
+
+	@keyframes intro-orb-in {
+		to {
+			opacity: 0.65;
+		}
+	}
+
+	@keyframes intro-float-a {
+		from {
+			transform: translate(0, 0) scale(1);
+		}
+		to {
+			transform: translate(28px, 22px) scale(1.12);
+		}
+	}
+
+	@keyframes intro-float-b {
+		from {
+			transform: translate(0, 0) scale(1);
+		}
+		to {
+			transform: translate(-30px, -20px) scale(1.1);
+		}
+	}
+
+	@keyframes intro-pulse-glow {
+		0%,
+		100% {
+			opacity: 0.55;
+			transform: translate(-50%, -50%) scale(0.95);
+		}
+		50% {
+			opacity: 0.9;
+			transform: translate(-50%, -50%) scale(1.1);
+		}
+	}
+
+	@keyframes intro-fade-in {
+		to {
+			opacity: 1;
+		}
+	}
+
+	@keyframes intro-ring-expand {
+		0% {
+			opacity: 0;
+			transform: translate(-50%, -50%) scale(0.45);
+		}
+		35% {
+			opacity: 0.65;
+		}
+		100% {
+			opacity: 0.18;
+			transform: translate(-50%, -50%) scale(1.12);
+		}
+	}
+
+	@keyframes intro-emblema-in {
+		to {
+			opacity: 1;
+			transform: scale(1) translateY(0);
+		}
+	}
+
+	@keyframes intro-letra-in {
+		to {
+			opacity: 1;
+			transform: translateY(0);
+			filter: blur(0);
+		}
+	}
+
+	@keyframes intro-linea-in {
+		to {
+			opacity: 1;
+			transform: scaleX(1);
+		}
+	}
+
+	@keyframes intro-rise-in {
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	@keyframes intro-progress {
+		to {
+			transform: scaleX(1);
+		}
+	}
+
+	/* Accesibilidad: respeta prefers-reduced-motion */
+	@media (prefers-reduced-motion: reduce) {
+		.intro-overlay {
+			transition: opacity 0.25s ease;
+		}
+		.intro-overlay.saliendo {
+			clip-path: inset(0 0 0 0);
+			opacity: 0;
+		}
+		.intro-orb,
+		.intro-ring {
+			animation: none;
+			opacity: 0.25;
+		}
+		.intro-grid,
+		.intro-skip,
+		.intro-emblema,
+		.intro-letra,
+		.intro-linea,
+		.intro-subtitulo,
+		.intro-aviso,
+		.intro-barra {
+			animation: none;
+			opacity: 1;
+			transform: none;
+			filter: none;
+		}
+	}
+</style>
+
+<script>
+	const CLAVE = 'intro_vista';
+	const raiz = document.documentElement;
+	const pantalla = document.querySelector<HTMLElement>('#pantalla-bienvenida');
+	const btnSaltar = document.querySelector<HTMLButtonElement>('#intro-saltar');
+
+	if (pantalla && raiz.classList.contains('intro-activa')) {
+		const reduceMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const duracionMs = reduceMovimiento ? 1600 : 3450;
+		const salidaMs = reduceMovimiento ? 260 : 880;
+		let terminada = false;
+
+		const cerrar = () => {
+			if (terminada) return;
+			terminada = true;
+			clearTimeout(timer);
+
+			try {
+				sessionStorage.setItem(CLAVE, '1');
+			} catch {
+				// Si el navegador bloquea sessionStorage, no pasa nada.
+			}
+
+			pantalla.classList.add('saliendo');
+			window.setTimeout(() => {
+				raiz.classList.remove('intro-activa');
+				pantalla.remove();
+				window.dispatchEvent(new CustomEvent('apuntes:intro-terminada'));
+			}, salidaMs);
+		};
+
+		const timer = window.setTimeout(cerrar, duracionMs);
+		btnSaltar?.addEventListener('click', cerrar);
+	}
+</script>
