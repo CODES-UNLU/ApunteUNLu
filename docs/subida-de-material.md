@@ -1,0 +1,142 @@
+# Subida de material
+
+Cómo entra un archivo al sitio, quién lo revisa y dónde se guarda. Se implementa en dos etapas: **la primera está hecha**; la segunda está diseñada, pero no programada.
+
+## Circuito
+
+1. **Subida** (`/subir`): el estudiante elige carrera, plan y materia, y sube un PDF, un Word, un PowerPoint, un LaTeX o las fotos de las hojas. Todo termina en un PDF. No decide nada más.
+2. **Duplicado exacto:** si el SHA-256 coincide con el de un archivo existente, se le avisa y no se guarda. También se compara con el archivo ya limpio, por si alguien vuelve a subir algo que descargó del sitio.
+3. **Limpieza:** el servidor arma un PDF nuevo sin datos ocultos. Si no puede, rechaza el archivo. **Nunca se guarda nada sin limpiar**, ni siquiera como pendiente.
+4. **Pendiente:** solo lo ve quien puede revisarlo.
+5. **Revisión** (`/revision`): la hacen los miembros de los centros a cargo de la carrera. Al aprobar completan tipo, título y año; al rechazar escriben el motivo. La decisión le llega a quien lo subió en `/notificaciones`.
+6. **Publicación:** se ve en su materia y en las equivalentes, en los dos sentidos, sin copiar el archivo.
+7. **Control:** el rol `administrador` ve quién decidió y puede revertir. El material vuelve a pendiente y, si estaba publicado, deja de verse en el momento.
+
+Quien revisa y quien lee no ven quién subió el material.
+
+## Almacenamientos
+
+| Dónde | Qué guarda |
+| :--- | :--- |
+| **Azure Blob Storage** | Lo pendiente, y lo rechazado durante 30 días |
+| **Cloudflare R2** | Lo aprobado, y la primera página de lo archivado |
+| **Garage** (S3 en un servidor propio) | Lo archivado: lo aprobado que nadie abre hace un año |
+
+- Los tres son privados. Los archivos se entregan siempre a través de la API, que controla la sesión.
+- Decidir solo cambia la base. `TareasMaterial` mueve los archivos en segundo plano, enseguida y cada 10 minutos, y reintenta lo que falla.
+- Antes de borrar una copia comprueba que exista otra del mismo tamaño. La excepción es lo rechazado que cumplió 30 días: se borra y queda solo el registro con el motivo.
+- Cada archivo aprobado está **en un solo lugar: no hay respaldo**. Si R2 o Garage pierden datos, esos archivos se pierden.
+
+### Archivado
+
+**La API nunca se conecta a Garage**: así el servidor propio no necesita un túnel ni atender lecturas. Solo baja de R2 lo que se archiva.
+
+1. Si nadie abre un archivo durante un año, la API lo pasa a la carpeta `archivar/` del bucket de R2 y deja en `muestras/` un PDF con la primera página. El año se cuenta desde la última vez que se abrió o, si nunca se abrió, desde que se aprobó.
+2. El servidor propio lo mueve a Garage con una tarea diaria (ver más abajo).
+3. En la materia se sigue viendo, pero solo se abre la primera página. Quien quiera el resto toca **Pedir el archivo completo**.
+4. El rol `administrador` ve los pedidos en `/notificaciones` y en `/revision`, con el nombre del archivo. Lo busca en Garage y lo vuelve a subir ahí. La API comprueba con el SHA-256 que sea el mismo, lo publica completo y le avisa a quienes lo pidieron. El año empieza de nuevo.
+
+No se archiva lo que tiene una sola página, porque la muestra sería el archivo entero, ni lo que pesa más de 25 MB, porque no se podría volver a subir. Para revertir algo archivado, primero hay que volver a subirlo.
+
+#### Tarea del servidor propio
+
+Usa [rclone](https://rclone.org/s3/), con dos destinos en `rclone.conf`:
+
+```ini
+[r2]
+type = s3
+provider = Cloudflare
+access_key_id = ...
+secret_access_key = ...
+region = auto
+endpoint = https://<cuenta>.r2.cloudflarestorage.com
+no_check_bucket = true
+
+[garage]
+type = s3
+provider = Other
+access_key_id = ...
+secret_access_key = ...
+region = garage
+endpoint = http://localhost:3900
+force_path_style = true
+no_check_bucket = true
+```
+
+Una vez por día, con cron. De a uno, para no cargar el servidor. `move` borra de R2 cada archivo recién cuando terminó de copiarlo:
+
+```sh
+rclone move r2:<bucket>/archivar garage:<bucket-de-garage> --transfers 1 --checkers 1
+```
+
+Para responder un pedido:
+
+```sh
+rclone copy garage:<bucket-de-garage>/<archivo>.pdf .
+# Después de volver a subirlo desde /revision:
+rclone deletefile garage:<bucket-de-garage>/<archivo>.pdf
+```
+
+El último paso importa: si después se rechaza, la API no puede borrar la copia de Garage. Si todavía no está en Garage, sigue en `archivar/`, en R2.
+
+### Configuración
+
+En desarrollo se usa la carpeta `apps/api/almacen-local` (`Almacenamiento:CarpetaLocal`), sin cuentas. En producción van como variables de entorno de Azure App Service:
+
+| Variable | Valor |
+| :--- | :--- |
+| `Almacenamiento__Azure__ConnectionString` | Cadena de conexión de la cuenta |
+| `Almacenamiento__Azure__Contenedor` | `pendientes` por defecto. Hay que crearlo, privado |
+| `Almacenamiento__R2__Url` | `https://<cuenta>.r2.cloudflarestorage.com` |
+| `Almacenamiento__R2__Bucket`, `__AccessKey`, `__SecretKey` | Del bucket de R2, sin acceso público |
+
+Sin Azure o R2, el sitio funciona pero no deja subir. Garage no se configura en la API.
+
+La tarea corre dentro de la API: en Azure App Service conviene activar **Always On**, porque si la API se duerme, los plazos se cumplen recién cuando despierta.
+
+## Datos ocultos
+
+El sitio promete borrarlos, así que esto no se puede debilitar. Se hace en `LimpiadorArchivos`, antes de guardar:
+
+- **Fotos:** se vuelven a dibujar desde cero. No queda nada del archivo original.
+- **PDF, y todo lo que se convierte a PDF:** se pasan las páginas a un documento nuevo. Se quitan autor, título, programa, XMP, adjuntos, código, miniaturas, coordenadas, rutas que anota pdfTeX, enlaces a archivos locales, notas ocultas y el nombre y la fecha de los comentarios. También los datos de las fotos que tenga adentro.
+- **Fecha:** queda el día en que se subió, sin la hora.
+- **Control final:** el servidor vuelve a abrir el resultado y, si encuentra algo de eso, rechaza el archivo.
+- **Word:** los comentarios se quitan antes de convertir, porque el conversor los escribe en la página con el nombre de quien los hizo.
+
+Lo que está **escrito en la página** no es un dato oculto y no se borra: un nombre en la carátula, un encabezado o el `\author` de LaTeX. Eso lo tiene que ver quien revisa.
+
+Lo prueban `bun run test` y `bun run test:api`, que también corren en cada pull request. Si se agrega un formato o se actualiza un conversor, probar con archivos que tengan autor, comentarios, fotos con ubicación y rutas locales.
+
+## Límites
+
+25 MB por envío, 40 fotos, 300 páginas y 20 archivos sin revisar por persona.
+
+## Word y PowerPoint
+
+- Se convierten **en el navegador** de quien sube, con `reamkit` (MIT) en un worker. La API solo recibe el PDF y lo limpia como a cualquier otro. No hace falta LibreOffice en el servidor.
+- Quien sube puede abrir el PDF antes de enviarlo.
+- Las tipografías se bajan de jsDelivr. Si falta una y se perdería texto, como los símbolos matemáticos, **no se convierte** y se pide un PDF.
+- Solo `.docx` y `.pptx`. Los `.doc` y `.ppt` viejos perdían tablas y numeraciones en las pruebas, así que se pide guardarlos en un formato nuevo.
+- La versión de `reamkit` está fija porque es un proyecto joven. Antes de actualizarla, comparar el resultado con apuntes reales que tengan fórmulas, tablas y gráficos.
+
+## LaTeX
+
+- Se acepta un `.tex` solo o con sus archivos, o el `.zip` del proyecto, como lo descarga Overleaf. El documento principal es el que tiene `\documentclass`; si hay varios, el de la carpeta más alta y, entre esos, `main.tex`.
+- Compila **en el navegador** con `glyphtex-engine` (MIT, es Tectonic/XeTeX). El motor y los paquetes son unos 30 MB que se sirven desde el propio sitio y se bajan solo si alguien elige un LaTeX.
+- El motor no trae el español de `babel`: está en `apps/web/src/tex`.
+- Antes de compilar se quitan `[T1]{fontenc}`, `lmodern` e `inputenc`, que lo hacen fallar y no le hacen falta. Lo que no está en UTF-8 se convierte.
+- No funcionan `minted`, `biber`, `times`, `helvet` ni los paquetes que el motor no trae. Se muestra el error y se pide el PDF. Tampoco separa en sílabas en español.
+- `\today` toma la fecha de la conversión, así que el mismo proyecto subido otro día no se detecta como duplicado exacto.
+
+## Segunda etapa
+
+- **OCR sin servidor aparte:** en el navegador de quien sube o con un paquete NuGet. Si corre en el navegador, el texto se puede falsear: sirve para sugerir parecidos, no para decidir.
+- **Huellas por página:** del texto, o hash perceptual si es pura imagen.
+- **Parecidos:** se buscan en la materia y sus equivalentes, y se marcan al revisar.
+- **Versiones:** aprobar como versión de otro material.
+- **Páginas compartidas:** cada página se guarda una sola vez y el material es una lista ordenada de páginas. Al borrar un rechazado, se borran solo las que nadie más usa.
+
+## Licencias
+
+PDFsharp queda fijo en la 6.2.4, que es MIT. Desde la 6.5 es AGPL o comercial, y este proyecto es MIT.
