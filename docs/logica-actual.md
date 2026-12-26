@@ -122,6 +122,8 @@ Se probó validar a los estudiantes por legajo contra el padrón electoral, prim
 - `/material` y `/subir` quedaron públicas: sólo tienen textos informativos.
 - `/panel` sigue existiendo, sin enlaces desde el sitio y sin control de rol. Hay que protegerla antes de sumarle funciones.
 
+El deploy automático a Netlify (`.github/workflows/deploy.yml` y `netlify-cli`) también se quitó: hoy no hay ningún deploy configurado.
+
 Los secretos `PUBLIC_SUPABASE_*` de GitHub también se eliminaron. Fuera del repo pueden quedar el proyecto de Supabase y las credenciales de Google OAuth.
 
 ## Qué tiene que resolver la nueva arquitectura
