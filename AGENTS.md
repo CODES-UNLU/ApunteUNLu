@@ -38,6 +38,7 @@ Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en 
 - El texto de los términos está en `TextoTerminos.astro`. Si cambia, actualizar la versión en `apps/web/src/data/terminos.ts` para volver a pedir la aceptación. Si se agregan cuentas, subida de archivos, analíticas u otros servicios que usen datos, hay que actualizar los términos en el mismo cambio.
 - Donde se suba material tiene que verse `AvisoDatosPersonales.astro`, **antes** del formulario: no se aceptan datos personales ni nada que identifique a alguien.
 - El sitio promete borrar los datos ocultos (metadatos) de los archivos. La subida de archivos **no se puede habilitar sin eso**: el servidor los elimina (autor, ubicación, etc.) antes de publicar, y si falla, el archivo no se publica.
+- La única dirección del sitio es `apuntes.codesunlu.com.ar` (`DIRECCION` en `apps/web/src/data/terminos.ts`). Se muestra en el pie y en los términos para reconocer copias falsas; no quitarla.
 - No usar el escudo, el logo ni imágenes de la UNLu.
 - El centro de estudiantes se escribe **CODES**, nunca `CODES++`.
 
