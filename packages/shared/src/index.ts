@@ -16,6 +16,10 @@ export interface UsuarioActual {
   planesCursados: Record<string, string>;
   centros: CentroDelUsuario[];
   invitacionesPendientes: number;
+  /** Decisiones sobre lo que subió y archivos que pidió, que todavía no vio. */
+  avisosMaterial: number;
+  /** Materiales archivados que alguien pidió. Sólo para la administración general. */
+  pedidosDeArchivos: number;
 }
 
 export type Cargo = 'presidencia' | 'vicepresidencia' | 'miembro';
@@ -122,4 +126,85 @@ export interface MateriaDePlan {
   equivalencias: string[];
   /** Alternativas de planes más viejos o casos que se evalúan aparte. */
   aclaracionEquivalencias: string | null;
+}
+
+export type TipoMaterial = 'apuntes' | 'parciales' | 'finales';
+export type EstadoMaterial = 'pendiente' | 'aprobado' | 'rechazado';
+
+/** Respuesta de `GET /api/material` (`MaterialDto`). */
+export interface MaterialPublicado {
+  id: string;
+  tipo: TipoMaterial;
+  titulo: string;
+  anio: number | null;
+  paginas: number;
+  /** En bytes. */
+  tamano: number;
+  /** Puede ser el de una materia equivalente a la que se consultó. */
+  materiaCodigo: string;
+  /** Sólo se puede abrir la primera página. El resto hay que pedirlo. */
+  archivado: boolean;
+  /** El usuario ya lo pidió. */
+  pedido: boolean;
+}
+
+/** Respuesta de `GET /api/material/pedidos` (`PedidoArchivoDto`). */
+export interface PedidoArchivo {
+  id: string;
+  /** Nombre con el que está guardado en el archivo. */
+  archivo: string;
+  carrera: string;
+  materia: string | null;
+  titulo: string;
+  anio: number | null;
+  paginas: number;
+  /** En bytes. */
+  tamano: number;
+  cantidad: number;
+  primerPedido: string;
+}
+
+/** Respuesta de `GET /api/material/pedidos/listos` (`PedidoListoDto`). */
+export interface PedidoListo {
+  id: string;
+  titulo: string;
+}
+
+/** Respuesta de `GET /api/material/mios` (`AporteDto`). */
+export interface Aporte {
+  id: string;
+  carrera: string;
+  /** `null` si la materia ya no está en el plan. */
+  materia: string | null;
+  estado: EstadoMaterial;
+  titulo: string | null;
+  motivoRechazo: string | null;
+  subidoEn: string;
+  decididoEn: string | null;
+  avisoVisto: boolean;
+}
+
+/** Respuesta de `GET /api/material/revision` (`MaterialEnRevisionDto`). */
+export interface MaterialEnRevision {
+  id: string;
+  carreraId: string;
+  carrera: string;
+  planNumero: string;
+  materiaCodigo: string;
+  materia: string | null;
+  paginas: number;
+  /** En bytes. */
+  tamano: number;
+  subidoEn: string;
+  estado: EstadoMaterial;
+  tipo: TipoMaterial | null;
+  titulo: string | null;
+  anio: number | null;
+  motivoRechazo: string | null;
+  decididoEn: string | null;
+  /** Sólo lo recibe la administración general. */
+  decididoPor: string | null;
+  sePuedeRevertir: boolean;
+  /** `false` si era un rechazo y el archivo ya se borró. */
+  tieneArchivo: boolean;
 }

@@ -111,10 +111,14 @@ public class AuthController(
         var invitaciones = await dbContext.InvitacionesCentros
             .CountAsync(i => i.UsuarioId == usuario.Id && i.Centro.Activo, cancellationToken);
 
-        // Asignadas una por una, o por ser parte de un centro que las tiene a cargo.
-        var carreras = await dbContext.Carreras
-            .Where(c => dbContext.AdministradoresCarreras.Any(ac => ac.UsuarioId == usuario.Id && ac.CarreraId == c.Id)
-                || c.Centros.Any(x => x.Activo && x.Miembros.Any(m => m.UsuarioId == usuario.Id)))
+        var avisos = await dbContext.Materiales
+            .CountAsync(m => m.SubidoPorId == usuario.Id && !m.AvisoVisto, cancellationToken)
+            + await dbContext.PedidosListos(usuario.Id).CountAsync(cancellationToken);
+        var pedidos = roles.Contains(Roles.Administrador)
+            ? await dbContext.MaterialesPedidos.CountAsync(cancellationToken)
+            : 0;
+
+        var carreras = await dbContext.CarrerasQueAdministra(usuario.Id)
             .Select(c => c.Id)
             .OrderBy(id => id)
             .ToListAsync(cancellationToken);
@@ -133,7 +137,9 @@ public class AuthController(
             cursadas.ConvertAll(cc => cc.CarreraId),
             cursadas.Where(cc => cc.PlanNumero is not null).ToDictionary(cc => cc.CarreraId, cc => cc.PlanNumero!),
             centros,
-            invitaciones);
+            invitaciones,
+            avisos,
+            pedidos);
     }
 
     /// <summary>

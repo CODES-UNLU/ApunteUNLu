@@ -1,3 +1,4 @@
+using Api.DTOs;
 using Api.Models;
 using Api.Services;
 using Microsoft.AspNetCore.Identity;
@@ -17,6 +18,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<MiembroCentro> MiembrosCentros => Set<MiembroCentro>();
     public DbSet<InvitacionCentro> InvitacionesCentros => Set<InvitacionCentro>();
     public DbSet<PlanEstudio> PlanesEstudio => Set<PlanEstudio>();
+    public DbSet<MateriaPlan> MateriasPlanes => Set<MateriaPlan>();
+    public DbSet<Material> Materiales => Set<Material>();
+    public DbSet<DecisionMaterial> DecisionesMateriales => Set<DecisionMaterial>();
+    public DbSet<PedidoArchivo> PedidosArchivos => Set<PedidoArchivo>();
+
+    /// <summary>Carreras asignadas al usuario una por una, o por ser parte de un centro activo que las tiene a cargo.</summary>
+    public IQueryable<Carrera> CarrerasQueAdministra(Guid usuarioId) =>
+        Carreras.Where(c => AdministradoresCarreras.Any(ac => ac.UsuarioId == usuarioId && ac.CarreraId == c.Id)
+            || c.Centros.Any(x => x.Activo && x.Miembros.Any(m => m.UsuarioId == usuarioId)));
+
+    /// <summary>Lo archivado que alguien espera poder abrir completo.</summary>
+    public IQueryable<Material> MaterialesPedidos =>
+        Materiales.Where(m => m.Estado == EstadosMaterial.Aprobado && m.EnArchivo && !m.EnPublicados && m.Pedidos.Any());
+
+    /// <summary>Lo que pidió el usuario y ya se puede abrir completo.</summary>
+    public IQueryable<PedidoArchivo> PedidosListos(Guid usuarioId) =>
+        PedidosArchivos.Where(p => p.UsuarioId == usuarioId
+            && p.Material.Estado == EstadosMaterial.Aprobado
+            && p.Material.EnPublicados);
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -177,6 +197,68 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(ac => ac.CarreraId);
+        });
+
+        builder.Entity<Material>(entity =>
+        {
+            entity.Property(m => m.PlanNumero).HasMaxLength(ValidadorPlan.LargoNumero);
+            entity.Property(m => m.MateriaCodigo).HasMaxLength(ValidadorPlan.LargoCodigo);
+            entity.Property(m => m.HashOriginal).HasMaxLength(64);
+            entity.Property(m => m.HashArchivo).HasMaxLength(64);
+            entity.Property(m => m.Estado).HasMaxLength(20);
+            entity.Property(m => m.Tipo).HasMaxLength(20);
+            entity.Property(m => m.Titulo).HasMaxLength(MaterialDto.LargoTitulo);
+            entity.Property(m => m.MotivoRechazo).HasMaxLength(MaterialDto.LargoMotivo);
+            entity.Property(m => m.Version).IsRowVersion();
+
+            entity.HasOne(m => m.Carrera)
+                .WithMany()
+                .HasForeignKey(m => m.CarreraId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(m => m.SubidoPor)
+                .WithMany()
+                .HasForeignKey(m => m.SubidoPorId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            // Un mismo archivo se guarda una sola vez, aunque dos personas lo suban a la vez.
+            entity.HasIndex(m => m.HashOriginal).IsUnique();
+            entity.HasIndex(m => m.HashArchivo);
+            entity.HasIndex(m => new { m.CarreraId, m.MateriaCodigo });
+            entity.HasIndex(m => m.Estado);
+        });
+
+        builder.Entity<PedidoArchivo>(entity =>
+        {
+            entity.HasKey(p => new { p.MaterialId, p.UsuarioId });
+
+            entity.HasOne(p => p.Material)
+                .WithMany(m => m.Pedidos)
+                .HasForeignKey(p => p.MaterialId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(p => p.Usuario)
+                .WithMany()
+                .HasForeignKey(p => p.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(p => p.UsuarioId);
+        });
+
+        builder.Entity<DecisionMaterial>(entity =>
+        {
+            entity.Property(d => d.Accion).HasMaxLength(20);
+            entity.Property(d => d.Motivo).HasMaxLength(MaterialDto.LargoMotivo);
+
+            entity.HasOne(d => d.Material)
+                .WithMany(m => m.Decisiones)
+                .HasForeignKey(d => d.MaterialId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(d => d.Usuario)
+                .WithMany()
+                .HasForeignKey(d => d.UsuarioId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

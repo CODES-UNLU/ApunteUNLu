@@ -1,4 +1,5 @@
 ---
+import ClipboardCheck from '@lucide/astro/icons/clipboard-check';
 import GraduationCap from '@lucide/astro/icons/graduation-cap';
 import House from '@lucide/astro/icons/house';
 import LogOut from '@lucide/astro/icons/log-out';
@@ -21,6 +22,7 @@ const enlaces = [
 // Arrancan ocultos y se muestran al saber quién es el usuario.
 const accesos = [
 	{ id: 'panel', texto: 'Panel de administración', href: '/panel', icono: Settings },
+	{ id: 'revision', texto: 'Revisar material', href: '/revision', icono: ClipboardCheck },
 	{ id: 'miembros', texto: 'Miembros de mi centro', href: '/miembros', icono: UsersRound },
 ] as const;
 
@@ -123,7 +125,7 @@ const esActual = (href: string) => (href === '/' ? ruta === '/' : ruta === href 
 </div>
 
 <script>
-	import { centrosQueConduce, cerrarSesion, esAdministrador, obtenerUsuario } from '../scripts/sesion';
+	import { centrosQueConduce, cerrarSesion, esAdministrador, obtenerUsuario, puedeRevisar } from '../scripts/sesion';
 
 	for (const boton of document.querySelectorAll<HTMLButtonElement>('nav [data-salir], #menu-accesos [data-salir]')) {
 		boton.addEventListener('click', async () => {
@@ -146,6 +148,7 @@ const esActual = (href: string) => (href === '/' ? ruta === '/' : ruta === href 
 			mostrar('menu', !!usuario);
 			mostrar('salir', !!usuario);
 			mostrar('panel', esAdministrador(usuario));
+			mostrar('revision', puedeRevisar(usuario));
 			// Los administradores entran desde el panel.
 			mostrar('miembros', !esAdministrador(usuario) && centrosQueConduce(usuario).length > 0);
 		})

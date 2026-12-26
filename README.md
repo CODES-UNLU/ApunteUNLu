@@ -34,7 +34,7 @@ La única dirección de Apuntes es **<https://apuntes.codesunlu.com.ar>**. Cualq
 
 - Abarca todas las carreras de pregrado y grado. El material se organiza por carrera y materia.
 - Cada carrera la administra su centro de estudiantes, que elige si participa. Hoy está abierta la **Licenciatura en Sistemas**, a cargo del CODES.
-- Por ahora es solo la interfaz: todavía no se puede subir ni descargar material.
+- Los estudiantes suben material y el centro a cargo de la carrera lo revisa antes de publicarlo. El circuito y los almacenamientos están en [`docs/subida-de-material.md`](docs/subida-de-material.md).
 - Tipos de material: apuntes, parciales resueltos o tomados y finales.
 
 ## 🛠️ Tecnologías
@@ -67,7 +67,7 @@ El ingreso es obligatorio: sin sesión solo se ven `/ingresar` y `/terminos`. Se
 | `estudiante` | Lo recibe toda cuenta nueva |
 | `administrador` | El rango más alto. Desde `/panel` administra las carreras, sus planes de estudio, los centros y las sedes, y asigna la presidencia y la vicepresidencia de cada centro |
 
-Además, cada centro de estudiantes tiene su presidencia, su vicepresidencia y sus miembros. Las dos primeras invitan y quitan miembros desde `/miembros`. Cada invitación aparece en `/notificaciones` y hay que aceptarla para ser parte del centro. Una carrera está abierta solo si tiene un centro activo a cargo. Un centro puede representar a sus carreras en todas las sedes, como el CODES, o solo en algunas: una carrera puede tener varios centros, según la sede.
+Además, cada centro de estudiantes tiene su presidencia, su vicepresidencia y sus miembros. Todos revisan el material de sus carreras desde `/revision`. Las dos primeras invitan y quitan miembros desde `/miembros`. Cada invitación aparece en `/notificaciones` y hay que aceptarla para ser parte del centro. Una carrera está abierta solo si tiene un centro activo a cargo. Un centro puede representar a sus carreras en todas las sedes, como el CODES, o solo en algunas: una carrera puede tener varios centros, según la sede.
 
 El rol `administrador` se asigna a mano en la base, a una cuenta que ya haya entrado alguna vez. Después, esa persona tiene que cerrar sesión y volver a entrar:
 
@@ -98,6 +98,8 @@ Se ejecutan desde la raíz del proyecto:
 | `bun run build:api`     | Compila la API                                       |
 | `bun run build`         | Genera el sitio de producción en `apps/web/dist/`    |
 | `bun run preview`       | Previsualiza el build antes de desplegar             |
+| `bun run test`          | Prueba la conversión de Word de la web               |
+| `bun run test:api`      | Prueba que la API borre los datos ocultos            |
 | `bun run check:agentes` | Verifica que `AGENTS.md` y `CLAUDE.md` sean idénticos |
 | `bun run astro ...`     | Ejecuta comandos de la CLI de Astro                  |
 
@@ -139,11 +141,12 @@ Las reglas principales son:
 │   │   │   ├── pages/      # Rutas: cada archivo es una página
 │   │   │   └── styles/     # global.css: fuentes y paleta de colores
 │   │   └── astro.config.mjs
-│   └── api/                # API en ASP.NET Core
-│       ├── Controllers/    # Endpoints
-│       ├── DTOs/           # Formas de las respuestas
-│       ├── Program.cs
-│       └── Api.csproj
+│   ├── api/                # API en ASP.NET Core
+│   │   ├── Controllers/    # Endpoints
+│   │   ├── DTOs/           # Formas de las respuestas
+│   │   ├── Program.cs
+│   │   └── Api.csproj
+│   └── api-tests/          # Pruebas de la API
 ├── packages/
 │   └── shared/             # Tipos TypeScript de las respuestas de la API
 ├── docs/                   # Planes de estudio, instrucciones para cargarlos y decisiones

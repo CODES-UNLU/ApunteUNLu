@@ -113,6 +113,41 @@ namespace Api.Data.Migrations
                     b.ToTable("Centros");
                 });
 
+            modelBuilder.Entity("Api.Models.DecisionMaterial", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("Fecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaterialId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("DecisionesMateriales");
+                });
+
             modelBuilder.Entity("Api.Models.InvitacionCentro", b =>
                 {
                     b.Property<string>("CentroId")
@@ -196,6 +231,106 @@ namespace Api.Data.Migrations
                     b.ToTable("MateriasPlanes", (string)null);
                 });
 
+            modelBuilder.Entity("Api.Models.Material", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("Anio")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("AvisoVisto")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("CarreraId")
+                        .IsRequired()
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("DecididoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("EnArchivo")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnPendientes")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnPublicados")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("HashArchivo")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("HashOriginal")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("MateriaCodigo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("MotivoRechazo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Paginas")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PlanNumero")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("SubidoEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SubidoPorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Tamano")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Tipo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Titulo")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTimeOffset>("UltimaLectura")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Estado");
+
+                    b.HasIndex("HashArchivo");
+
+                    b.HasIndex("HashOriginal")
+                        .IsUnique();
+
+                    b.HasIndex("SubidoPorId");
+
+                    b.HasIndex("CarreraId", "MateriaCodigo");
+
+                    b.ToTable("Materiales");
+                });
+
             modelBuilder.Entity("Api.Models.MiembroCentro", b =>
                 {
                     b.Property<string>("CentroId")
@@ -218,6 +353,24 @@ namespace Api.Data.Migrations
                         .HasFilter("\"Cargo\" <> 'miembro'");
 
                     b.ToTable("MiembrosCentros");
+                });
+
+            modelBuilder.Entity("Api.Models.PedidoArchivo", b =>
+                {
+                    b.Property<Guid>("MaterialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Fecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("MaterialId", "UsuarioId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("PedidosArchivos");
                 });
 
             modelBuilder.Entity("Api.Models.PlanEstudio", b =>
@@ -541,6 +694,24 @@ namespace Api.Data.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("Api.Models.DecisionMaterial", b =>
+                {
+                    b.HasOne("Api.Models.Material", "Material")
+                        .WithMany("Decisiones")
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Material");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("Api.Models.InvitacionCentro", b =>
                 {
                     b.HasOne("Api.Models.Centro", "Centro")
@@ -571,6 +742,24 @@ namespace Api.Data.Migrations
                     b.Navigation("Plan");
                 });
 
+            modelBuilder.Entity("Api.Models.Material", b =>
+                {
+                    b.HasOne("Api.Models.Carrera", "Carrera")
+                        .WithMany()
+                        .HasForeignKey("CarreraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Api.Models.Usuario", "SubidoPor")
+                        .WithMany()
+                        .HasForeignKey("SubidoPorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Carrera");
+
+                    b.Navigation("SubidoPor");
+                });
+
             modelBuilder.Entity("Api.Models.MiembroCentro", b =>
                 {
                     b.HasOne("Api.Models.Centro", "Centro")
@@ -586,6 +775,25 @@ namespace Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Centro");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Api.Models.PedidoArchivo", b =>
+                {
+                    b.HasOne("Api.Models.Material", "Material")
+                        .WithMany("Pedidos")
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Material");
 
                     b.Navigation("Usuario");
                 });
@@ -690,6 +898,13 @@ namespace Api.Data.Migrations
             modelBuilder.Entity("Api.Models.Centro", b =>
                 {
                     b.Navigation("Miembros");
+                });
+
+            modelBuilder.Entity("Api.Models.Material", b =>
+                {
+                    b.Navigation("Decisiones");
+
+                    b.Navigation("Pedidos");
                 });
 
             modelBuilder.Entity("Api.Models.PlanEstudio", b =>

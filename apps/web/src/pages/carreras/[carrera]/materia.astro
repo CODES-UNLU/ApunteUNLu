@@ -1,6 +1,7 @@
 ---
 // Una sola página por carrera: la materia va en la dirección (?codigo=11271), porque las materias están en la base.
 import ExternalLink from '@lucide/astro/icons/external-link';
+import FileText from '@lucide/astro/icons/file-text';
 import Menu from '@lucide/astro/icons/menu';
 import X from '@lucide/astro/icons/x';
 import type { GetStaticPaths } from 'astro';
@@ -97,7 +98,8 @@ const enlace =
 						<div data-tipo={tipo.id}>
 							<Tarjeta>
 								<TituloSeccion>{tipo.titulo}</TituloSeccion>
-								<p class="mt-4 text-neutral-600 dark:text-neutral-400">{tipo.vacio}</p>
+								<p data-vacio data-texto={tipo.vacio} class="mt-4 text-neutral-600 dark:text-neutral-400">Cargando…</p>
+								<ul data-material class="mt-4 divide-y divide-neutral-200 empty:hidden dark:divide-neutral-700"></ul>
 							</Tarjeta>
 						</div>
 					))
@@ -126,12 +128,39 @@ const enlace =
 			<ul class="pl-4"></ul>
 		</div>
 	</template>
+	<template id="plantilla-material">
+		<li>
+			<a
+				target="_blank"
+				rel="noopener"
+				class="flex min-h-11 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300"
+			>
+				<FileText class="size-6 shrink-0 text-brand-700 dark:text-brand-300" />
+				<span class="min-w-0">
+					<span data-titulo class="block font-medium break-words text-brand-700 underline underline-offset-2 dark:text-brand-300"></span>
+					<span data-detalle class="block text-sm text-neutral-600 dark:text-neutral-400"></span>
+				</span>
+			</a>
+			<div data-archivado hidden class="pb-4 pl-9">
+				<p data-resultado role="status" class="max-w-prose text-sm leading-relaxed">
+					Hace mucho que nadie lo abre, así que está archivado. Podés ver la primera página y pedir el resto.
+				</p>
+				<button
+					type="button"
+					class="mt-2 min-h-11 w-full cursor-pointer rounded-md border border-neutral-300 px-5 font-medium transition hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-wait disabled:opacity-60 sm:w-auto dark:border-neutral-600 dark:hover:bg-neutral-800 dark:focus-visible:outline-brand-300"
+				>
+					Pedir el archivo completo
+				</button>
+			</div>
+		</li>
+	</template>
 	<template id="plantilla-enlace"><li><a class={enlace}></a> <span class="text-sm text-neutral-600 dark:text-neutral-400"></span></li></template>
 </Layout>
 
 <script>
-	import type { MateriaDePlan, Plan } from '@apunteunlu/shared';
-	import { clonar } from '../../../scripts/api';
+	import type { MaterialPublicado, MateriaDePlan, Plan } from '@apunteunlu/shared';
+	import { clonar, enviar, obtener } from '../../../scripts/api';
+	import { describirArchivo, direccionArchivo } from '../../../scripts/material';
 	import { direccionMateria, momento, nombreMateria, nombrePlan, obtenerPlanes } from '../../../scripts/planes';
 
 	const estado = document.querySelector<HTMLElement>('#materia-estado')!;
@@ -221,6 +250,59 @@ const enlace =
 		});
 	}
 
+	/** De lo archivado se ve la primera página, y el resto se pide. */
+	function mostrarArchivado(fila: HTMLElement, { id, titulo, pedido }: MaterialPublicado) {
+		const bloque = fila.querySelector<HTMLElement>('[data-archivado]')!;
+		const resultado = bloque.querySelector('[data-resultado]')!;
+		const boton = bloque.querySelector('button')!;
+		const mostrarPedido = () => {
+			resultado.textContent = 'Ya lo pediste. Cuando se pueda abrir completo, te avisamos en Notificaciones.';
+			boton.remove();
+		};
+		bloque.hidden = false;
+		boton.setAttribute('aria-label', `Pedir el archivo completo: ${titulo}`);
+		if (pedido) mostrarPedido();
+		boton.addEventListener('click', async () => {
+			boton.disabled = true;
+			const { error } = await enviar('POST', `/api/material/${id}/pedir`);
+			boton.disabled = false;
+			if (error) resultado.textContent = error;
+			else mostrarPedido();
+		});
+	}
+
+	/** Completa cada tipo con lo publicado en esta materia y en sus equivalentes. */
+	async function cargarMaterial(planes: Plan[], codigo: string) {
+		const secciones = [...contenido.querySelectorAll<HTMLElement>('[data-tipo]')];
+		try {
+			const material = await obtener<MaterialPublicado[]>(
+				`/api/material?carreraId=${encodeURIComponent(carrera)}&codigo=${encodeURIComponent(codigo)}`,
+			);
+			for (const seccion of secciones) {
+				const propios = material.filter(({ tipo }) => tipo === seccion.dataset.tipo);
+				const vacio = seccion.querySelector<HTMLElement>('[data-vacio]')!;
+				vacio.textContent = vacio.dataset.texto!;
+				vacio.hidden = propios.length > 0;
+				seccion.querySelector('[data-material]')!.replaceChildren(
+					...propios.map((uno) => {
+						const fila = clonar<HTMLElement>(plantilla('material'));
+						fila.querySelector('a')!.href = direccionArchivo(uno.id);
+						fila.querySelector('[data-titulo]')!.textContent = uno.titulo;
+						const otra = uno.materiaCodigo !== codigo && planes.flatMap((plan) => buscar(plan, uno.materiaCodigo) ?? [])[0];
+						fila.querySelector('[data-detalle]')!.textContent = [uno.anio, describirArchivo(uno), otra && `De ${nombreMateria(otra)}`]
+							.filter(Boolean)
+							.join(' · ');
+						if (uno.archivado) mostrarArchivado(fila, uno);
+						return fila;
+					}),
+				);
+			}
+		} catch {
+			for (const seccion of secciones)
+				seccion.querySelector('[data-vacio]')!.textContent = 'No pudimos cargar el material. Recargá la página para probar de nuevo.';
+		}
+	}
+
 	try {
 		const codigo = new URLSearchParams(location.search).get('codigo') ?? '';
 		const planes = await obtenerPlanes(carrera);
@@ -243,6 +325,7 @@ const enlace =
 			equivalencias.hidden = bloques.length === 0;
 			estado.hidden = true;
 			contenido.hidden = false;
+			void cargarMaterial(planes, codigo);
 		}
 	} catch {
 		estado.querySelector('p')!.textContent = 'No pudimos cargar la materia. Recargá la página para probar de nuevo.';

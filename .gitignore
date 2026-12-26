@@ -41,3 +41,6 @@ desktop.ini
 
 # typescript incremental build info
 *.tsbuildinfo
+
+# archivos subidos en desarrollo
+almacen-local/

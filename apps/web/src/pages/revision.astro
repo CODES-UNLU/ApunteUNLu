@@ -1,0 +1,297 @@
+---
+// Revisión del material. La usan los miembros de los centros a cargo de cada carrera y los administradores generales,
+// que además ven quién decidió, pueden revertir y vuelven a subir lo archivado que alguien pidió. La API controla el permiso en cada pedido.
+import Layout from '../layouts/Layout.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import TituloPagina from '../components/TituloPagina.astro';
+import { boton, campo, nota, resumen } from '../components/panel/estilos';
+import { tipos } from '../data/tipos';
+
+const secundario =
+	'min-h-11 w-full cursor-pointer rounded-md border border-neutral-300 px-5 font-medium transition hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-wait disabled:opacity-60 sm:w-auto dark:border-neutral-600 dark:hover:bg-neutral-800 dark:focus-visible:outline-brand-300';
+---
+
+<Layout title="Revisar material · Apuntes" ubicacion="Revisar material">
+	<div class="grid gap-6">
+		<Tarjeta>
+			<TituloPagina>Revisar material</TituloPagina>
+			<p class="mt-4 max-w-prose leading-relaxed">
+				Abrí cada archivo y mirá todas las páginas. Si tiene nombres, firmas, notas u otro dato que identifique a alguien, no
+				lo apruebes. Fijate también en la carátula, los encabezados y los pies de página.
+			</p>
+			<label id="elegir-vista" hidden class="mt-4 block max-w-md">
+				Ver
+				<select class={campo}>
+					<option value="false">Pendientes</option>
+					<option value="true">Ya revisados</option>
+					<option value="pedidos" hidden disabled>Archivos pedidos</option>
+				</select>
+			</label>
+			<p id="estado-revision" role="status" class="mt-4 max-w-prose leading-relaxed">Cargando…</p>
+		</Tarjeta>
+		<ul id="lista-revision" class="grid gap-4 empty:hidden"></ul>
+	</div>
+
+	<template id="plantilla-revision">
+		<li>
+			<Tarjeta>
+				<h2 data-materia class="text-lg font-bold break-words"></h2>
+				<p data-detalle class={nota}></p>
+				<p data-decision class="mt-3 max-w-prose leading-relaxed break-words whitespace-pre-line empty:hidden"></p>
+				<a
+					data-abrir
+					target="_blank"
+					rel="noopener"
+					class="mt-2 inline-flex min-h-11 items-center font-medium text-brand-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-brand-300 dark:focus-visible:outline-brand-300 [&[hidden]]:hidden"
+				>
+					Abrir el archivo
+				</a>
+				<div data-decidir>
+					<details name="decision">
+						<summary class={resumen}>Aprobar</summary>
+						<form data-aprobar class="mt-2 mb-4 grid gap-4 sm:grid-cols-2">
+							<label>
+								Tipo
+								<select name="tipo" required class={campo}>
+									<option value="">Elegí uno</option>
+									{tipos.map(({ id, titulo }) => <option value={id}>{titulo}</option>)}
+								</select>
+							</label>
+							<label>
+								Año del material (opcional)
+								<input type="number" name="anio" inputmode="numeric" min="1973" class={campo} />
+							</label>
+							<label class="sm:col-span-2">
+								Título
+								<input type="text" name="titulo" required maxlength="120" autocomplete="off" class={campo} />
+								<span class={`mt-1 block ${nota}`}>Por ejemplo: «Resumen de la unidad 3». Sin nombres de personas.</span>
+							</label>
+							<div class="sm:col-span-2">
+								<button class={boton}>Aprobar y publicar</button>
+								<p data-resultado role="status" class="mt-2 empty:hidden"></p>
+							</div>
+						</form>
+					</details>
+					<details name="decision">
+						<summary class={resumen}>Rechazar</summary>
+						<form data-rechazar class="mt-2 grid gap-4">
+							<label>
+								Motivo
+								<textarea name="motivo" required maxlength="500" rows="3" class={`${campo} py-2`}></textarea>
+								<span class={`mt-1 block ${nota}`}>Lo lee quien subió el archivo.</span>
+							</label>
+							<div>
+								<button class={secundario}>Rechazar</button>
+								<p data-resultado role="status" class="mt-2 empty:hidden"></p>
+							</div>
+						</form>
+					</details>
+				</div>
+				<div data-revertir hidden class="mt-2">
+					<button type="button" class={secundario}>Revertir la decisión</button>
+					<p data-resultado role="status" class="mt-2 empty:hidden"></p>
+				</div>
+			</Tarjeta>
+		</li>
+	</template>
+
+	<template id="plantilla-pedido">
+		<li>
+			<Tarjeta>
+				<h2 data-titulo class="text-lg font-bold break-words"></h2>
+				<p data-detalle class={nota}></p>
+				<p class="mt-3 max-w-prose leading-relaxed">
+					Buscalo en Garage con este nombre: <code data-archivo class="break-all"></code>
+				</p>
+				<form class="mt-4 grid gap-4">
+					<label>
+						Archivo
+						<input type="file" name="archivo" required accept="application/pdf,.pdf" class={`${campo} py-2`} />
+						<span class={`mt-1 block ${nota}`}>Tiene que ser el mismo que se archivó, sin cambios.</span>
+					</label>
+					<div>
+						<button class={boton}>Volver a publicarlo completo</button>
+						<p data-resultado role="status" class="mt-2 empty:hidden"></p>
+					</div>
+				</form>
+			</Tarjeta>
+		</li>
+	</template>
+</Layout>
+
+<script>
+	import type { MaterialEnRevision, PedidoArchivo } from '@apunteunlu/shared';
+	import { clonar, enviar, obtener } from '../scripts/api';
+	import { describirArchivo, direccionArchivo } from '../scripts/material';
+	import { esAdministrador, obtenerUsuario, puedeRevisar } from '../scripts/sesion';
+
+	const estado = document.querySelector<HTMLElement>('#estado-revision')!;
+	const vista = document.querySelector<HTMLElement>('#elegir-vista')!;
+	const selector = vista.querySelector('select')!;
+	const listado = document.querySelector<HTMLElement>('#lista-revision')!;
+	const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-revision')!;
+	const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' });
+
+	const mostrarCantidad = () => {
+		const cantidad = listado.children.length;
+		if (selector.value === 'pedidos') {
+			estado.textContent =
+				cantidad === 0
+					? 'No hay archivos pedidos.'
+					: 'Alguien quiere abrir completo este material archivado. Primero, lo que más espera.';
+			return;
+		}
+		estado.textContent =
+			selector.value === 'true'
+				? cantidad === 0
+					? 'Todavía no se revisó nada.'
+					: 'Lo último que se revisó, primero lo más reciente.'
+				: cantidad === 0
+					? 'No hay nada para revisar.'
+					: `${cantidad} ${cantidad === 1 ? 'archivo espera' : 'archivos esperan'} revisión.`;
+	};
+
+	function crear(material: MaterialEnRevision) {
+		const tarjeta = clonar<HTMLElement>(plantilla);
+		const buscar = <T extends HTMLElement>(lugar: string) => tarjeta.querySelector<T>(`[data-${lugar}]`)!;
+		const pendiente = material.estado === 'pendiente';
+		const ruta = `/api/material/${material.id}`;
+		const quitar = () => {
+			tarjeta.remove();
+			mostrarCantidad();
+		};
+
+		buscar('materia').textContent = material.materia ?? `Materia ${material.materiaCodigo}`;
+		buscar('detalle').textContent = [
+			material.carrera,
+			`Plan ${material.planNumero}`,
+			describirArchivo(material),
+			`Subido el ${fecha.format(new Date(material.subidoEn))}`,
+		].join(' · ');
+		buscar<HTMLAnchorElement>('abrir').href = direccionArchivo(material.id);
+		buscar('abrir').hidden = !material.tieneArchivo;
+		buscar('decidir').hidden = !pendiente;
+
+		if (!pendiente) {
+			const quien = material.decididoPor ? ` por ${material.decididoPor}` : '';
+			const cuando = `el ${fecha.format(new Date(material.decididoEn!))}${quien}`;
+			buscar('decision').textContent =
+				material.estado === 'aprobado'
+					? `Aprobado ${cuando} como «${material.titulo}»${material.anio ? ` (${material.anio})` : ''}.`
+					: `Rechazado ${cuando}. Motivo: ${material.motivoRechazo}`;
+		}
+
+		async function decidir(formulario: HTMLFormElement, accion: string, cuerpo: object) {
+			const boton = formulario.querySelector('button')!;
+			boton.disabled = true;
+			const { error } = await enviar('POST', `${ruta}/${accion}`, cuerpo);
+			boton.disabled = false;
+			if (error) formulario.querySelector('[data-resultado]')!.textContent = error;
+			else quitar();
+		}
+
+		const aprobar = buscar<HTMLFormElement>('aprobar');
+		// Si es una decisión revertida, conserva lo que se había completado.
+		const campos = aprobar.elements as typeof aprobar.elements & Record<'tipo' | 'titulo' | 'anio', HTMLInputElement>;
+		campos.tipo.value = material.tipo ?? '';
+		campos.titulo.value = material.titulo ?? '';
+		campos.anio.value = material.anio?.toString() ?? '';
+		campos.anio.max = String(new Date().getFullYear());
+		aprobar.addEventListener('submit', async (evento) => {
+			evento.preventDefault();
+			const cuerpo = {
+				tipo: campos.tipo.value,
+				titulo: campos.titulo.value,
+				anio: campos.anio.value ? Number(campos.anio.value) : null,
+			};
+			await decidir(aprobar, 'aprobar', cuerpo);
+		});
+
+		const rechazar = buscar<HTMLFormElement>('rechazar');
+		rechazar.addEventListener('submit', async (evento) => {
+			evento.preventDefault();
+			await decidir(rechazar, 'rechazar', { motivo: rechazar.querySelector('textarea')!.value });
+		});
+
+		const revertir = buscar('revertir');
+		revertir.hidden = !material.sePuedeRevertir;
+		const boton = revertir.querySelector('button')!;
+		// El primer toque pide confirmar y el segundo revierte.
+		boton.addEventListener('click', async () => {
+			if (!boton.dataset.confirmar) {
+				boton.dataset.confirmar = '1';
+				boton.textContent = 'Confirmar: vuelve a pendientes';
+				return;
+			}
+			boton.disabled = true;
+			const { error } = await enviar('POST', `${ruta}/revertir`);
+			boton.disabled = false;
+			if (error) revertir.querySelector('[data-resultado]')!.textContent = error;
+			else quitar();
+		});
+		return tarjeta;
+	}
+
+	function crearPedido(pedido: PedidoArchivo) {
+		const tarjeta = clonar<HTMLElement>(document.querySelector<HTMLTemplateElement>('#plantilla-pedido')!);
+		const formulario = tarjeta.querySelector('form')!;
+		tarjeta.querySelector('[data-titulo]')!.textContent = pedido.titulo;
+		tarjeta.querySelector('[data-detalle]')!.textContent = [
+			pedido.materia ?? pedido.carrera,
+			pedido.anio,
+			describirArchivo(pedido),
+			`${pedido.cantidad} ${pedido.cantidad === 1 ? 'pedido' : 'pedidos'} desde el ${fecha.format(new Date(pedido.primerPedido))}`,
+		]
+			.filter(Boolean)
+			.join(' · ');
+		tarjeta.querySelector('[data-archivo]')!.textContent = pedido.archivo;
+		formulario.addEventListener('submit', async (evento) => {
+			evento.preventDefault();
+			const boton = formulario.querySelector('button')!;
+			boton.disabled = true;
+			const { error } = await enviar('POST', `/api/material/${pedido.id}/devolver`, new FormData(formulario));
+			boton.disabled = false;
+			if (error) formulario.querySelector('[data-resultado]')!.textContent = error;
+			else {
+				tarjeta.remove();
+				mostrarCantidad();
+			}
+		});
+		return tarjeta;
+	}
+
+	async function listar() {
+		const decididos = selector.value;
+		try {
+			const tarjetas =
+				decididos === 'pedidos'
+					? (await obtener<PedidoArchivo[]>('/api/material/pedidos')).map(crearPedido)
+					: (await obtener<MaterialEnRevision[]>(`/api/material/revision?decididos=${decididos}`)).map(crear);
+			if (decididos !== selector.value) return; // Se eligió otra vista mientras cargaba.
+			listado.replaceChildren(...tarjetas);
+			mostrarCantidad();
+		} catch {
+			listado.replaceChildren();
+			estado.textContent = 'No pudimos cargar el material. Recargá la página para probar de nuevo.';
+		}
+	}
+
+	selector.addEventListener('change', listar);
+
+	try {
+		const usuario = await obtenerUsuario();
+		if (puedeRevisar(usuario)) {
+			vista.hidden = false;
+			if (esAdministrador(usuario)) {
+				const pedidos = selector.querySelector<HTMLOptionElement>('[value="pedidos"]')!;
+				pedidos.hidden = pedidos.disabled = false;
+				if (new URLSearchParams(location.search).get('ver') === 'pedidos') selector.value = 'pedidos';
+			}
+			await listar();
+		} else {
+			estado.textContent = 'Solo los miembros del centro de estudiantes a cargo de una carrera pueden revisar su material.';
+		}
+	} catch {
+		estado.textContent = 'No pudimos comprobar tu cuenta. Recargá la página para probar de nuevo.';
+	}
+</script>
