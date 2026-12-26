@@ -5,7 +5,6 @@ import Boton from '../components/Boton.astro';
 import Tarjeta from '../components/Tarjeta.astro';
 import TituloPagina from '../components/TituloPagina.astro';
 import TituloSeccion from '../components/TituloSeccion.astro';
-import { carrerasAbiertas } from '../data/carreras';
 import { REPOSITORIO } from '../data/terminos';
 import { tipos } from '../data/tipos';
 
@@ -44,8 +43,8 @@ const pasos = [
 		<Tarjeta id="centros">
 			<TituloSeccion>¿No está tu carrera?</TituloSeccion>
 			<p class="mt-4 max-w-prose leading-relaxed">
-				Por ahora está abierta {carrerasAbiertas.map((carrera) => `${carrera.corto}, a cargo del ${carrera.centro}`).join('; ')}.
-				Las demás se abren cuando su centro de estudiantes se afilia y administra los apuntes. Si falta la tuya, pedile a
+				<span id="carreras-abiertas"></span>{' '}
+				Las carreras se abren cuando su centro de estudiantes se afilia y administra los apuntes. Si falta la tuya, pedile a
 				tu centro que se sume.
 			</p>
 			<div class="mt-5"><Boton href="/centros" variante="borde">Cómo sumar mi carrera</Boton></div>
@@ -103,3 +102,20 @@ const pasos = [
 		</Tarjeta>
 	</div>
 </Layout>
+
+<script>
+	import type { CarreraListada } from '@apunteunlu/shared';
+	import { obtener } from '../scripts/api';
+
+	try {
+		const abiertas = (await obtener<CarreraListada[]>('/api/carreras')).filter((carrera) => carrera.centro);
+		if (abiertas.length > 0) {
+			document.querySelector('#carreras-abiertas')!.textContent =
+				`Por ahora ${abiertas.length === 1 ? 'está abierta' : 'están abiertas'} ${abiertas
+					.map((carrera) => `${carrera.corto}, a cargo del centro ${carrera.centro}`)
+					.join('; ')}.`;
+		}
+	} catch {
+		// Sin API, queda el texto general.
+	}
+</script>

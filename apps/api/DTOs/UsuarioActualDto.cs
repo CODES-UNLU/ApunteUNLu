@@ -5,4 +5,6 @@ public record UsuarioActualDto(
     string Email,
     IReadOnlyList<string> Roles,
     IReadOnlyList<string> CarrerasAdministradas,
-    IReadOnlyList<string> CarrerasCursadas);
+    IReadOnlyList<string> CarrerasCursadas,
+    IReadOnlyList<CentroDelUsuarioDto> Centros,
+    int InvitacionesPendientes);

@@ -11,6 +11,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AdministradorCarrera> AdministradoresCarreras => Set<AdministradorCarrera>();
     public DbSet<Carrera> Carreras => Set<Carrera>();
     public DbSet<CarreraCursada> CarrerasCursadas => Set<CarreraCursada>();
+    public DbSet<Centro> Centros => Set<Centro>();
+    public DbSet<Sede> Sedes => Set<Sede>();
+    public DbSet<MiembroCentro> MiembrosCentros => Set<MiembroCentro>();
+    public DbSet<InvitacionCentro> InvitacionesCentros => Set<InvitacionCentro>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -28,6 +32,53 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(c => c.Nombre).HasMaxLength(200);
             entity.Property(c => c.Corto).HasMaxLength(60);
             entity.Property(c => c.Tipo).HasMaxLength(60);
+
+            entity.HasOne(c => c.Centro)
+                .WithMany(c => c.Carreras)
+                .HasForeignKey(c => c.CentroId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Sede>(entity =>
+        {
+            entity.Property(s => s.Id).HasMaxLength(64);
+            entity.Property(s => s.Nombre).HasMaxLength(200);
+            entity.Property(s => s.Direccion).HasMaxLength(300);
+        });
+
+        builder.Entity<Centro>(entity =>
+        {
+            entity.Property(c => c.Id).HasMaxLength(64);
+            entity.Property(c => c.Nombre).HasMaxLength(200);
+
+            entity.HasMany(c => c.Sedes)
+                .WithMany()
+                .UsingEntity(
+                    "CentrosSedes",
+                    r => r.HasOne(typeof(Sede)).WithMany().HasForeignKey("SedeId").OnDelete(DeleteBehavior.Restrict),
+                    l => l.HasOne(typeof(Centro)).WithMany().HasForeignKey("CentroId").OnDelete(DeleteBehavior.Cascade),
+                    j => j.HasKey("CentroId", "SedeId"));
+        });
+
+        builder.Entity<MiembroCentro>(entity =>
+        {
+            entity.HasKey(m => new { m.CentroId, m.UsuarioId });
+            entity.Property(m => m.Cargo).HasMaxLength(20);
+
+            entity.HasOne(m => m.Centro)
+                .WithMany(c => c.Miembros)
+                .HasForeignKey(m => m.CentroId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(m => m.Usuario)
+                .WithMany(u => u.Centros)
+                .HasForeignKey(m => m.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Una sola presidencia y una sola vicepresidencia por centro.
+            entity.HasIndex(m => new { m.CentroId, m.Cargo })
+                .IsUnique()
+                .HasFilter($"\"Cargo\" <> '{Cargos.Miembro}'");
         });
 
         builder.Entity<CarreraCursada>(entity =>
@@ -43,6 +94,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(cc => cc.CarreraId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<InvitacionCentro>(entity =>
+        {
+            entity.HasKey(i => new { i.CentroId, i.UsuarioId });
+            entity.Property(i => i.Cargo).HasMaxLength(20);
+
+            entity.HasOne(i => i.Centro)
+                .WithMany()
+                .HasForeignKey(i => i.CentroId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(i => i.Usuario)
+                .WithMany()
+                .HasForeignKey(i => i.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(i => new { i.CentroId, i.Cargo })
+                .IsUnique()
+                .HasFilter($"\"Cargo\" <> '{Cargos.Miembro}'");
         });
 
         builder.Entity<AdministradorCarrera>(entity =>

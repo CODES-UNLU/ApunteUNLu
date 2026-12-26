@@ -1,0 +1,154 @@
+---
+import { carreras, grupos } from '../../data/carreras';
+import Tarjeta from '../Tarjeta.astro';
+import TituloSeccion from '../TituloSeccion.astro';
+import CampoId from './CampoId.astro';
+import Guardar from './Guardar.astro';
+import { alta, campo, casilla, lista, nota, resumen } from './estilos';
+
+// Las páginas se generan al compilar: una carrera que sólo está en la base todavía no tiene.
+const conPagina = carreras.map((carrera) => carrera.id);
+---
+
+<Tarjeta id="panel-carreras">
+	<TituloSeccion>Carreras</TituloSeccion>
+	<p class="mt-4 max-w-prose leading-relaxed">
+		Una carrera está abierta si tiene un centro activo a cargo. Las inactivas no aparecen en el listado ni se pueden elegir.
+		Las materias se cargan en el código.
+	</p>
+	<details class={alta}>
+		<summary class={resumen}>Agregar una carrera</summary>
+		<form data-alta class="grid gap-4 pt-2 pb-4 sm:grid-cols-2">
+			<label>Nombre<input name="nombre" required maxlength="200" class={campo} /></label>
+			<label>Nombre corto<input name="corto" required maxlength="60" class={campo} /></label>
+			<CampoId ejemplo="trabajo-social" />
+			<label>
+				Tipo
+				<select name="tipo" required class={campo}>{grupos.map((grupo) => <option>{grupo.titulo}</option>)}</select>
+			</label>
+			<label>Centro responsable<select name="centroId" class={campo}></select></label>
+			<Guardar>Agregar</Guardar>
+		</form>
+	</details>
+	<ul class={lista} data-con-pagina={conPagina.join(' ')}></ul>
+	<template>
+		<li>
+			<details>
+				<summary class={resumen}><span data-nombre></span> <span data-estado class={`ml-1 ${nota}`}></span></summary>
+				<form class="grid gap-4 pt-2 pb-5 sm:grid-cols-2">
+					<label>Nombre<input name="nombre" required maxlength="200" class={campo} /></label>
+					<label>Nombre corto<input name="corto" required maxlength="60" class={campo} /></label>
+					<label>
+						Tipo
+						<select name="tipo" required class={campo}>{grupos.map((grupo) => <option>{grupo.titulo}</option>)}</select>
+					</label>
+					<label>Centro responsable<select name="centroId" class={campo}></select></label>
+					<label class={casilla}>
+						<input type="checkbox" name="activa" class="size-5 shrink-0 accent-brand-700" /> Activa
+					</label>
+					<p data-sin-pagina class={`sm:col-span-2 ${nota}`}>
+						Falta sumarla al código para que tenga página: aunque esté abierta, todavía no se puede entrar.
+					</p>
+					<Guardar>Guardar cambios</Guardar>
+				</form>
+			</details>
+		</li>
+	</template>
+</Tarjeta>
+
+<script>
+	import type { CarreraListada, CentroAdministrado } from '@apunteunlu/shared';
+	import { clonar, enviarFormulario, obtener } from '../../scripts/api';
+	import { alCambiar, secciones, valor } from '../../scripts/panel';
+
+	const seccion = document.querySelector<HTMLElement>('#panel-carreras')!;
+	const listado = seccion.querySelector('ul')!;
+	const conPagina = listado.dataset.conPagina!.split(' ');
+	const plantilla = seccion.querySelector('template')!;
+	const alta = seccion.querySelector<HTMLFormElement>('[data-alta]')!;
+	let centros: CentroAdministrado[] = [];
+	/** Vuelve a escribir el estado de cada fila, que depende de si su centro está activo. */
+	const actualizarEstados = new Set<() => void>();
+
+	function pintarCentros(formulario: HTMLFormElement, elegido: string) {
+		const selector = formulario.querySelector<HTMLSelectElement>('[name="centroId"]')!;
+		selector.replaceChildren(
+			new Option('Sin centro (cerrada)', ''),
+			...centros.map((centro) => new Option(centro.activo ? centro.nombre : `${centro.nombre} (inactivo)`, centro.id)),
+		);
+		selector.value = elegido;
+	}
+
+	function crearFila(carrera: CarreraListada) {
+		const fila = clonar<HTMLElement>(plantilla);
+		const formulario = fila.querySelector('form')!;
+		let actual = carrera;
+		const mostrarEstado = () => {
+			const centro = centros.find(({ id, activo }) => activo && id === actual.centroId);
+			fila.querySelector('[data-estado]')!.textContent = !actual.activa
+				? '(inactiva)'
+				: centro
+					? `(abierta, ${centro.nombre})`
+					: '';
+		};
+		const mostrar = (datos: CarreraListada) => {
+			actual = datos;
+			fila.querySelector('[data-nombre]')!.textContent = datos.nombre;
+			formulario.querySelector<HTMLInputElement>('[name="nombre"]')!.value = datos.nombre;
+			formulario.querySelector<HTMLInputElement>('[name="corto"]')!.value = datos.corto;
+			formulario.querySelector<HTMLSelectElement>('[name="tipo"]')!.value = datos.tipo;
+			formulario.querySelector<HTMLInputElement>('[name="activa"]')!.checked = datos.activa;
+			pintarCentros(formulario, datos.centroId ?? '');
+			mostrarEstado();
+		};
+		fila.querySelector<HTMLElement>('[data-sin-pagina]')!.hidden = conPagina.includes(carrera.id);
+		mostrar(carrera);
+		actualizarEstados.add(mostrarEstado);
+		formulario.addEventListener('submit', async (evento) => {
+			evento.preventDefault();
+			const guardada = await enviarFormulario<CarreraListada>(
+				formulario,
+				'PUT',
+				`/api/carreras/${encodeURIComponent(carrera.id)}`,
+				{
+					nombre: valor(formulario, 'nombre'),
+					corto: valor(formulario, 'corto'),
+					tipo: valor(formulario, 'tipo'),
+					activa: new FormData(formulario).has('activa'),
+					centroId: valor(formulario, 'centroId') || null,
+				},
+			);
+			if (guardada) mostrar(guardada);
+		});
+		return fila;
+	}
+
+	alta.addEventListener('submit', async (evento) => {
+		evento.preventDefault();
+		const creada = await enviarFormulario<CarreraListada>(alta, 'POST', '/api/carreras', {
+			...Object.fromEntries(new FormData(alta)),
+			centroId: valor(alta, 'centroId') || null,
+		});
+		if (!creada) return;
+		alta.reset();
+		listado.prepend(crearFila(creada));
+	});
+
+	alCambiar('centros', (nuevos) => {
+		centros = nuevos;
+		for (const formulario of seccion.querySelectorAll('form')) {
+			pintarCentros(formulario, valor(formulario, 'centroId'));
+		}
+		for (const actualizar of actualizarEstados) actualizar();
+	});
+
+	secciones.push(async () => {
+		let carreras: CarreraListada[];
+		[carreras, centros] = await Promise.all([
+			obtener<CarreraListada[]>('/api/carreras/todas'),
+			obtener<CentroAdministrado[]>('/api/centros/todos'),
+		]);
+		pintarCentros(alta, '');
+		listado.replaceChildren(...carreras.map(crearFila));
+	});
+</script>

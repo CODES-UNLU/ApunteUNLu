@@ -1,10 +1,10 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Boton from '../components/Boton.astro';
+import CentrosAfiliados from '../components/CentrosAfiliados.astro';
 import Tarjeta from '../components/Tarjeta.astro';
 import TituloPagina from '../components/TituloPagina.astro';
 import TituloSeccion from '../components/TituloSeccion.astro';
-import { carrerasAbiertas } from '../data/carreras';
 import { MAIL_CONTACTO } from '../data/terminos';
 
 const tareas = [
@@ -12,6 +12,7 @@ const tareas = [
 	'Rechaza o censura el material que tenga datos personales.',
 	'Responde los pedidos para quitar material.',
 	'Mantiene al día las materias y los planes de su carrera.',
+	'Administra a sus miembros: lo hacen la presidencia y la vicepresidencia.',
 ];
 
 const asunto = 'Afiliación de un centro de estudiantes';
@@ -64,16 +65,7 @@ const correo = `mailto:${MAIL_CONTACTO}?subject=${encodeURIComponent(asunto)}&bo
 
 		<Tarjeta>
 			<TituloSeccion>Centros afiliados</TituloSeccion>
-			<dl class="mt-2 divide-y divide-neutral-200 dark:divide-white/10">
-				{
-					carrerasAbiertas.map((carrera) => (
-						<div class="py-3">
-							<dt class="font-bold">{carrera.centro}</dt>
-							<dd class="text-neutral-600 dark:text-neutral-400">{carrera.nombre}</dd>
-						</div>
-					))
-				}
-			</dl>
+			<div class="mt-4"><CentrosAfiliados /></div>
 		</Tarjeta>
 	</div>
 </Layout>

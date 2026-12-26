@@ -1,0 +1,153 @@
+---
+import Tarjeta from '../Tarjeta.astro';
+import TituloSeccion from '../TituloSeccion.astro';
+import CampoId from './CampoId.astro';
+import Guardar from './Guardar.astro';
+import { alta, campo, casilla, lista, nota, resumen } from './estilos';
+---
+
+<Tarjeta id="panel-centros">
+	<TituloSeccion>Centros de estudiantes</TituloSeccion>
+	<p class="mt-4 max-w-prose leading-relaxed">
+		Cada carrera abierta tiene un centro responsable, que se elige en la carrera. Al desactivar un centro, sus carreras se
+		cierran. Asigná la presidencia y la vicepresidencia desde "Miembros": ellas invitan al resto.
+	</p>
+	<details class={alta}>
+		<summary class={resumen}>Agregar un centro</summary>
+		<form data-alta class="grid gap-4 pt-2 pb-4 sm:grid-cols-2">
+			<label>Nombre<input name="nombre" required maxlength="200" class={campo} /></label>
+			<CampoId ejemplo="codes" />
+			<fieldset class="sm:col-span-2">
+				<legend>Sedes</legend>
+				<div data-sedes class="sm:grid sm:grid-cols-2 sm:gap-x-4"></div>
+			</fieldset>
+			<Guardar>Agregar</Guardar>
+		</form>
+	</details>
+	<ul class={lista}></ul>
+	<template data-fila>
+		<li>
+			<details>
+				<summary class={resumen}>
+					<span data-nombre></span> <span data-inactivo class={`ml-1 ${nota}`}>(inactivo)</span>
+				</summary>
+				<form class="grid gap-4 pt-2 pb-5 sm:grid-cols-2">
+					<a
+						data-miembros
+						class="flex min-h-11 items-center font-medium text-brand-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-600 sm:col-span-2 dark:text-brand-300 dark:focus-visible:outline-brand-300"
+					>
+						Miembros, presidencia y vicepresidencia
+					</a>
+					<label>Nombre<input name="nombre" required maxlength="200" class={campo} /></label>
+					<label class={`${casilla} sm:self-end`}>
+						<input type="checkbox" name="activo" class="size-5 shrink-0 accent-brand-700" /> Activo
+					</label>
+					<fieldset class="sm:col-span-2">
+						<legend>Sedes</legend>
+						<div data-sedes class="sm:grid sm:grid-cols-2 sm:gap-x-4"></div>
+					</fieldset>
+					<Guardar>Guardar cambios</Guardar>
+				</form>
+			</details>
+		</li>
+	</template>
+	<template data-sede>
+		<label class={casilla}>
+			<input type="checkbox" name="sede" class="size-5 shrink-0 accent-brand-700" /> <span></span>
+		</label>
+	</template>
+</Tarjeta>
+
+<script>
+	import type { CentroAdministrado, Sede } from '@apunteunlu/shared';
+	import { clonar, enviarFormulario, obtener } from '../../scripts/api';
+	import { alCambiar, avisar, secciones, valor } from '../../scripts/panel';
+
+	const seccion = document.querySelector<HTMLElement>('#panel-centros')!;
+	const listado = seccion.querySelector('ul')!;
+	const plantilla = seccion.querySelector<HTMLTemplateElement>('template[data-fila]')!;
+	const plantillaSede = seccion.querySelector<HTMLTemplateElement>('template[data-sede]')!;
+	const alta = seccion.querySelector<HTMLFormElement>('[data-alta]')!;
+	let centros: CentroAdministrado[] = [];
+	let sedes: Sede[] = [];
+
+	const sedesElegidas = (formulario: HTMLFormElement) => new FormData(formulario).getAll('sede').map(String);
+
+	/** Muestra las sedes activas, y las inactivas que el centro ya tenga. */
+	function pintarSedes(formulario: HTMLFormElement, elegidas: string[]) {
+		formulario.querySelector('[data-sedes]')!.replaceChildren(
+			...sedes
+				.filter((sede) => sede.activa || elegidas.includes(sede.id))
+				.map((sede) => {
+					const opcion = clonar<HTMLLabelElement>(plantillaSede);
+					const casilla = opcion.querySelector('input')!;
+					casilla.value = sede.id;
+					casilla.checked = elegidas.includes(sede.id);
+					opcion.querySelector('span')!.textContent = sede.activa ? sede.nombre : `${sede.nombre} (inactiva)`;
+					return opcion;
+				}),
+		);
+	}
+
+	function crearFila(centro: CentroAdministrado) {
+		const fila = clonar<HTMLElement>(plantilla);
+		const formulario = fila.querySelector('form')!;
+		const mostrar = (datos: CentroAdministrado) => {
+			fila.querySelector('[data-nombre]')!.textContent = datos.nombre;
+			fila.querySelector<HTMLElement>('[data-inactivo]')!.hidden = datos.activo;
+			formulario.querySelector<HTMLInputElement>('[name="nombre"]')!.value = datos.nombre;
+			formulario.querySelector<HTMLInputElement>('[name="activo"]')!.checked = datos.activo;
+			pintarSedes(formulario, datos.sedeIds);
+		};
+		fila.querySelector<HTMLAnchorElement>('[data-miembros]')!.href = `/miembros?centro=${encodeURIComponent(centro.id)}`;
+		mostrar(centro);
+		formulario.addEventListener('submit', async (evento) => {
+			evento.preventDefault();
+			const guardado = await enviarFormulario<CentroAdministrado>(
+				formulario,
+				'PUT',
+				`/api/centros/${encodeURIComponent(centro.id)}`,
+				{
+					nombre: valor(formulario, 'nombre'),
+					activo: new FormData(formulario).has('activo'),
+					sedeIds: sedesElegidas(formulario),
+				},
+			);
+			if (!guardado) return;
+			mostrar(guardado);
+			centros = centros.map((otro) => (otro.id === guardado.id ? guardado : otro));
+			avisar('centros', centros);
+		});
+		return fila;
+	}
+
+	alta.addEventListener('submit', async (evento) => {
+		evento.preventDefault();
+		const creado = await enviarFormulario<CentroAdministrado>(alta, 'POST', '/api/centros', {
+			id: valor(alta, 'id'),
+			nombre: valor(alta, 'nombre'),
+			sedeIds: sedesElegidas(alta),
+		});
+		if (!creado) return;
+		alta.reset();
+		listado.prepend(crearFila(creado));
+		centros = [...centros, creado];
+		avisar('centros', centros);
+	});
+
+	// Conserva lo que esté marcado, aunque todavía no se haya guardado.
+	alCambiar('sedes', (nuevas) => {
+		sedes = nuevas;
+		for (const formulario of seccion.querySelectorAll('form')) pintarSedes(formulario, sedesElegidas(formulario));
+	});
+
+	secciones.push(async () => {
+		[centros, sedes] = await Promise.all([
+			obtener<CentroAdministrado[]>('/api/centros/todos'),
+			obtener<Sede[]>('/api/sedes'),
+		]);
+		pintarSedes(alta, []);
+		listado.replaceChildren(...centros.map(crearFila));
+		avisar('centros', centros);
+	});
+</script>

@@ -2,15 +2,14 @@
 import Layout from '../../layouts/Layout.astro';
 import Boton from '../../components/Boton.astro';
 import Buscador from '../../components/Buscador.astro';
+import CentrosAfiliados from '../../components/CentrosAfiliados.astro';
 import Filtro from '../../components/Filtro.astro';
 import GrillaAulas from '../../components/GrillaAulas.astro';
 import TarjetaAula from '../../components/TarjetaAula.astro';
-import { carrerasAbiertas, grupos } from '../../data/carreras';
+import { grupos } from '../../data/carreras';
 
-// Las abiertas van primero. El resto queda en el orden de los grupos.
-const listado = grupos
-	.flatMap((grupo) => grupo.carreras.map((carrera) => ({ carrera, grupo })))
-	.sort((a, b) => Number(!!b.carrera.centro) - Number(!!a.carrera.centro));
+// Cuáles están abiertas lo dice la base, así que cada carrera deja preparadas sus dos tarjetas.
+const listado = grupos.flatMap((grupo) => grupo.carreras);
 ---
 
 <Layout title="Carreras · Apuntes" ubicacion="Carreras">
@@ -30,29 +29,29 @@ const listado = grupos
 					{grupos.map((grupo) => <option>{grupo.titulo}</option>)}
 				</Filtro>
 			</form>
-			<p id="cantidad" class="my-3 text-sm text-neutral-600 dark:text-neutral-400" aria-live="polite"></p>
+			<p id="cantidad" class="my-3 text-sm text-neutral-600 dark:text-neutral-400" aria-live="polite">Cargando las carreras…</p>
 
-			<GrillaAulas id="carreras">
-				{
-					listado.map(({ carrera, grupo }) => (
-						<TarjetaAula
-							href={carrera.centro && `/carreras/${carrera.id}`}
-							titulo={carrera.nombre}
-							detalle={carrera.centro ? `Administra: ${carrera.centro}` : 'Esperando a su centro de estudiantes'}
-							icono={carrera.icono}
-							etiqueta={carrera.centro && 'Abierta'}
-							hidden={!carrera.centro}
-							data-estado={carrera.centro ? 'abierta' : 'cerrada'}
-							data-tipo={grupo.titulo}
-							data-carrera={carrera.id}
-						/>
-					))
-				}
-			</GrillaAulas>
+			<GrillaAulas id="carreras" />
+			{
+				listado.map((carrera) => (
+					<>
+						<template data-carrera={carrera.id} data-abierta="si">
+							<TarjetaAula
+								href={`/carreras/${carrera.id}`}
+								titulo={carrera.nombre}
+								detalle=""
+								icono={carrera.icono}
+								etiqueta="Abierta"
+							/>
+						</template>
+						<template data-carrera={carrera.id} data-abierta="no">
+							<TarjetaAula titulo={carrera.nombre} detalle="" icono={carrera.icono} />
+						</template>
+					</>
+				))
+			}
 			<!-- Para las carreras que se agregan desde el panel y todavía no están en carreras.ts -->
-			<template id="plantilla-tarjeta">
-				<TarjetaAula titulo="" detalle="Esperando a su centro de estudiantes" data-estado="cerrada" />
-			</template>
+			<template id="tarjeta-generica"><TarjetaAula titulo="" detalle="" /></template>
 		</div>
 
 		<!-- Columna lateral, en el lugar de "Sucesos recientes" de las aulas. En celular va al final -->
@@ -60,16 +59,7 @@ const listado = grupos
 			<h2 class="text-base after:mt-3 after:block after:h-1 after:w-14 after:bg-brand-700 dark:after:bg-brand-400">
 				Centros afiliados
 			</h2>
-			<ul class="mt-4 space-y-2">
-				{
-					carrerasAbiertas.map((carrera) => (
-						<li class="relative rounded-md bg-white py-2.5 pr-3.5 pl-5.5 shadow-xs before:absolute before:inset-y-2.5 before:left-2 before:w-1 before:rounded before:bg-brand-700 dark:bg-noche-superficie dark:before:bg-brand-400">
-							<p class="text-sm font-bold">{carrera.centro}</p>
-							<p class="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">{carrera.nombre}</p>
-						</li>
-					))
-				}
-			</ul>
+			<div class="mt-4"><CentrosAfiliados /></div>
 			<p class="mt-5 leading-relaxed">
 				¿No está abierta la tuya? Pedile a tu centro de estudiantes que se afilie: es quien administra los apuntes de cada
 				carrera.
@@ -81,14 +71,16 @@ const listado = grupos
 
 <script>
 	import type { CarreraListada } from '@apunteunlu/shared';
+	import { clonar, obtener } from '../../scripts/api';
 	import { coincide } from '../../scripts/busqueda';
 
 	const formulario = document.querySelector<HTMLFormElement>('#filtros')!;
 	const cantidad = document.querySelector<HTMLElement>('#cantidad')!;
 	const grilla = document.querySelector<HTMLElement>('#carreras')!;
-	let tarjetas = [...document.querySelectorAll<HTMLElement>('#carreras > li')];
+	let tarjetas: HTMLElement[] | undefined;
 
 	function filtrar() {
+		if (!tarjetas) return;
 		const datos = new FormData(formulario);
 		const texto = String(datos.get('texto'));
 		const estado = datos.get('estado');
@@ -113,29 +105,30 @@ const listado = grupos
 	formulario.addEventListener('input', filtrar);
 	formulario.addEventListener('submit', (evento) => evento.preventDefault());
 	window.addEventListener('pageshow', filtrar);
-	filtrar();
 
-	// El HTML trae el listado del código para que se vea enseguida. Acá se ajusta a lo que hay en la base.
 	try {
-		const respuesta = await fetch('/api/carreras');
-		if (!respuesta.ok) throw new Error();
-		const carreras: CarreraListada[] = await respuesta.json();
-		const porId = new Map(tarjetas.map((tarjeta) => [tarjeta.dataset.carrera, tarjeta]));
-		const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-tarjeta')!;
-
-		const actualizadas = carreras.map((carrera) => {
-			const tarjeta =
-				porId.get(carrera.id) ?? (plantilla.content.cloneNode(true) as DocumentFragment).querySelector('li')!;
+		const carreras = await obtener<CarreraListada[]>('/api/carreras');
+		const abiertasPrimero = carreras.toSorted((a, b) => Number(!!b.centro) - Number(!!a.centro));
+		tarjetas = abiertasPrimero.map((carrera) => {
+			const plantilla = document.querySelector<HTMLTemplateElement>(
+				`template[data-carrera="${CSS.escape(carrera.id)}"][data-abierta="${carrera.centro ? 'si' : 'no'}"]`,
+			);
+			const tarjeta = clonar<HTMLElement>(
+				plantilla ?? document.querySelector<HTMLTemplateElement>('#tarjeta-generica')!,
+			);
+			tarjeta.dataset.estado = carrera.centro ? 'abierta' : 'cerrada';
 			tarjeta.dataset.tipo = carrera.tipo;
 			(tarjeta.querySelector('h2 a') ?? tarjeta.querySelector('h2')!).textContent = carrera.nombre;
+			tarjeta.querySelector('[data-detalle]')!.textContent = !carrera.centro
+				? 'Esperando a su centro de estudiantes'
+				: plantilla
+					? `Administra: ${carrera.centro}`
+					: `Administra: ${carrera.centro}. Su página está en preparación`;
 			return tarjeta;
 		});
-		tarjetas = actualizadas.sort(
-			(a, b) => Number(b.dataset.estado === 'abierta') - Number(a.dataset.estado === 'abierta'),
-		);
 		grilla.replaceChildren(...tarjetas);
 		filtrar();
 	} catch {
-		// Sin API queda el listado del código.
+		cantidad.textContent = 'No pudimos cargar las carreras. Recargá la página para probar de nuevo.';
 	}
 </script>

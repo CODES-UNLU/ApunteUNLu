@@ -22,4 +22,8 @@ public class Carrera
 
     /// <summary>Las inactivas no se listan ni se pueden elegir. No se borran, para conservar los vínculos.</summary>
     public bool Activa { get; set; } = true;
+
+    /// <summary>Centro responsable. Sin un centro activo a cargo, la carrera no está abierta.</summary>
+    public string? CentroId { get; set; }
+    public Centro? Centro { get; set; }
 }
