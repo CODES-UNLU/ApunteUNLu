@@ -92,7 +92,10 @@ En desarrollo se usa la carpeta `apps/api/almacen-local` (`Almacenamiento:Carpet
 
 Sin Azure o R2, el sitio funciona pero no deja subir. Garage no se configura en la API.
 
-La tarea corre dentro de la API: en Azure App Service conviene activar **Always On**, porque si la API se duerme, los plazos se cumplen recién cuando despierta.
+La API está en el plan gratuito de Azure App Service (F1), que tiene dos límites a tener en cuenta:
+
+- **Se duerme sin uso**, porque no tiene Always On. La tarea corre dentro de la API, así que los plazos se cumplen recién cuando alguien entra al sitio.
+- **165 MB de salida.** Los PDF pasan por la API, así que cada lectura los gasta, y también cada copia a Azure Blob Storage o a R2.
 
 ## Datos ocultos
 
