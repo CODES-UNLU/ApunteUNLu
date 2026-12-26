@@ -20,6 +20,11 @@ const listado = grupos
 		<div>
 			<form id="filtros" class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap" role="search">
 				<Buscador etiqueta="Buscar carrera" />
+				<Filtro etiqueta="Estado" nombre="estado">
+					<option value="abierta" selected>Abiertas</option>
+					<option value="cerrada">No abiertas</option>
+					<option value="">Todas</option>
+				</Filtro>
 				<Filtro etiqueta="Tipo" nombre="tipo">
 					<option value="">Todas</option>
 					{grupos.map((grupo) => <option>{grupo.titulo}</option>)}
@@ -36,6 +41,8 @@ const listado = grupos
 							detalle={carrera.centro ? `Administra: ${carrera.centro}` : 'Esperando a su centro de estudiantes'}
 							icono={carrera.icono}
 							etiqueta={carrera.centro && 'Abierta'}
+							hidden={!carrera.centro}
+							data-estado={carrera.centro ? 'abierta' : 'cerrada'}
 							data-tipo={grupo.titulo}
 						/>
 					))
@@ -77,23 +84,27 @@ const listado = grupos
 	function filtrar() {
 		const datos = new FormData(formulario);
 		const texto = String(datos.get('texto'));
+		const estado = datos.get('estado');
 		const tipo = datos.get('tipo');
 		let visibles = 0;
 
 		for (const tarjeta of tarjetas) {
 			const visible =
-				(!tipo || tarjeta.dataset.tipo === tipo) && coincide(tarjeta.querySelector('h2')!.textContent, texto);
+				(!estado || tarjeta.dataset.estado === estado) &&
+				(!tipo || tarjeta.dataset.tipo === tipo) &&
+				coincide(tarjeta.querySelector('h2')!.textContent, texto);
 			tarjeta.hidden = !visible;
 			if (visible) visibles++;
 		}
 
 		cantidad.textContent =
 			visibles === 0
-				? 'No encontramos carreras con esos filtros. Probá con otro nombre o tipo.'
+				? 'No encontramos carreras con esos filtros. Probá con otro nombre, tipo o estado.'
 				: `${visibles} ${visibles === 1 ? 'carrera' : 'carreras'}`;
 	}
 
 	formulario.addEventListener('input', filtrar);
 	formulario.addEventListener('submit', (evento) => evento.preventDefault());
 	window.addEventListener('pageshow', filtrar);
+	filtrar();
 </script>
