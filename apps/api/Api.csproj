@@ -26,4 +26,14 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.*" />
   </ItemGroup>
 
+  <!-- SkiaSharp trae archivos para todos los sistemas y sus símbolos: casi 500 MB, y el plan F1 de Azure da 1 GB. -->
+  <Target Name="QuitarNativosQueNoSeUsan" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_Nativo Include="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(RelativePath)').Replace('\', '/').StartsWith('runtimes/'))" />
+      <_NativoUsado Include="@(_Nativo)" Condition="'%(Extension)' != '.pdb' And $([System.Text.RegularExpressions.Regex]::IsMatch('%(RelativePath)', '^runtimes[\\/](linux-x64|win|win-x64|win-x86)[\\/]'))" />
+      <ResolvedFileToPublish Remove="@(_Nativo)" />
+      <ResolvedFileToPublish Include="@(_NativoUsado)" />
+    </ItemGroup>
+  </Target>
+
 </Project>
