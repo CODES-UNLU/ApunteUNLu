@@ -7,6 +7,7 @@ using Api.Services;
 using Api.Services.Almacenamiento;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -20,7 +21,8 @@ namespace Api.Controllers;
 [Authorize]
 [Route("api/material")]
 public class MaterialController(
-    AppDbContext dbContext, Almacenes almacenes, LimpiadorArchivos limpiador, TareasMaterial tareas) : ControllerBase
+    AppDbContext dbContext, Almacenes almacenes, LimpiadorArchivos limpiador, TareasMaterial tareas,
+    ILogger<MaterialController> logger) : ControllerBase
 {
     /// <summary>Menos que los 30 MB que acepta IIS por defecto en Azure, contando el resto del formulario.</summary>
     public const int MaximoBytes = 25 * 1024 * 1024;
@@ -331,6 +333,9 @@ public class MaterialController(
         if (CalcularHash([memoria.ToArray()]) != material.HashArchivo)
             return Invalido($"Ese no es el archivo que se había publicado. Buscá {TareasMaterial.Clave(id)}.");
 
+        if (await ControlarLugar(material, cancellationToken) is { } sinLugar)
+            return sinLugar;
+
         memoria.Position = 0;
         await almacenes.Publicados!.GuardarAsync(TareasMaterial.Clave(id), memoria, cancellationToken);
         await dbContext.Materiales
@@ -347,6 +352,7 @@ public class MaterialController(
     /// quien lo puede revisar. El archivo no pasa por la API, que tiene poca salida de datos: va con un enlace que vence.
     /// </summary>
     [HttpGet("{id:guid}/archivo")]
+    [EnableRateLimiting(LimiteAperturas.Politica)]
     public async Task<IActionResult> Descargar(Guid id, CancellationToken cancellationToken)
     {
         var material = await dbContext.Materiales.AsNoTracking()
@@ -398,6 +404,8 @@ public class MaterialController(
             return NotFound();
         if (material.Estado != EstadosMaterial.Pendiente)
             return Repetido("Otra persona ya revisó este material.");
+        if (estado == EstadosMaterial.Aprobado && await ControlarLugar(material, cancellationToken) is { } sinLugar)
+            return sinLugar;
 
         completar(material);
         material.Estado = estado;
@@ -405,6 +413,28 @@ public class MaterialController(
         material.DecididoEn = DateTimeOffset.UtcNow;
         material.AvisoVisto = false;
         return await GuardarDecision(material, estado, motivo, cancellationToken);
+    }
+
+    /// <summary>Si no se puede medir el espacio, tampoco se publica: es lo que evita que cobren de más.</summary>
+    private async Task<IActionResult?> ControlarLugar(Material material, CancellationToken cancellationToken)
+    {
+        if (!almacenes.Listos)
+            return Problem("Falta configurar los almacenamientos.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        try
+        {
+            return await tareas.HayLugarAsync(dbContext, material.Tamano, cancellationToken)
+                ? null
+                : Problem(
+                    "No queda lugar para publicar más material. Avisale a la administración del sitio.",
+                    statusCode: StatusCodes.Status507InsufficientStorage);
+        }
+        catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(error, "No se pudo medir el espacio de los publicados.");
+            return Problem(
+                "No pudimos comprobar si queda lugar. Probá de nuevo más tarde.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
     }
 
     private async Task<IActionResult> GuardarDecision(

@@ -16,6 +16,11 @@ public class AlmacenCarpeta(string carpeta) : IAlmacen
     public Task<long?> ObtenerTamanoAsync(string clave, CancellationToken cancellationToken) =>
         Task.FromResult<long?>(File.Exists(Ruta(clave)) ? new FileInfo(Ruta(clave)).Length : null);
 
+    public Task<long> ObtenerUsoAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(Directory.Exists(carpeta)
+            ? new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories).Sum(a => a.Length)
+            : 0);
+
     public Task CopiarAsync(string clave, string destino, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Ruta(destino))!);

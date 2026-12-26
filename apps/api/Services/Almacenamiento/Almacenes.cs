@@ -12,6 +12,9 @@ public interface IAlmacen
     /// <summary>Devuelve <c>null</c> si el archivo no está.</summary>
     Task<long?> ObtenerTamanoAsync(string clave, CancellationToken cancellationToken);
 
+    /// <summary>Lo que ocupan todos los archivos, en bytes.</summary>
+    Task<long> ObtenerUsoAsync(CancellationToken cancellationToken);
+
     /// <summary>Copia dentro del almacenamiento, sin que el archivo pase por la API.</summary>
     Task CopiarAsync(string clave, string destino, CancellationToken cancellationToken);
 

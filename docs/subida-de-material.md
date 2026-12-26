@@ -116,6 +116,13 @@ Lo prueban `bun run test` y `bun run test:api`, que también corren en cada pull
 
 25 MB por envío, 40 fotos, 300 páginas y 20 archivos sin revisar por persona.
 
+### Para no pasarse de lo gratuito en R2
+
+R2 regala por mes 10 GB, 1 millón de escrituras y 10 millones de lecturas, y **cobra lo que se pase**. Cloudflare no permite poner un tope de gasto para R2, solo una alerta por mail, así que el freno lo pone la API:
+
+- **Espacio:** con 9 GB ocupados no se puede aprobar ni volver a subir nada (`TareasMaterial.TopePublicados`). Lo que falta revisar queda pendiente y lo publicado se sigue viendo. Se mide lo que hay de verdad en el bucket, así que **no guardar ahí otras cosas**, y los otros buckets de la cuenta no se cuentan, pero gastan la misma cuota.
+- **Lecturas:** cada persona puede abrir 100 archivos por hora (`LimiteAperturas`). No es un tope exacto: un enlace ya entregado se puede leer varias veces hasta que vence.
+
 ## Word y PowerPoint
 
 - Se convierten **en el navegador** de quien sube, con `reamkit` (MIT) en un worker. La API solo recibe el PDF y lo limpia como a cualquier otro. No hace falta LibreOffice en el servidor.
