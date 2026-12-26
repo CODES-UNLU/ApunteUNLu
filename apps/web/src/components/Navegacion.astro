@@ -1,8 +1,12 @@
 ---
 import GraduationCap from '@lucide/astro/icons/graduation-cap';
 import House from '@lucide/astro/icons/house';
+import LogOut from '@lucide/astro/icons/log-out';
+import Menu from '@lucide/astro/icons/menu';
+import Settings from '@lucide/astro/icons/settings';
 import Upload from '@lucide/astro/icons/upload';
 import Users from '@lucide/astro/icons/users';
+import UsersRound from '@lucide/astro/icons/users-round';
 
 // En celular y tablet va abajo, al alcance del pulgar. En escritorio es una barra lateral fina, sólo con íconos,
 // apenas más oscura que la barra superior para que no parezcan una sola pieza. Se amplía por encima del contenido al pasar el mouse por un ícono o al llegar con el teclado.
@@ -13,15 +17,22 @@ const enlaces = [
 	{ texto: 'Centros', href: '/centros', icono: Users },
 ] as const;
 
+// Según el rol. En celular y tablet van en el botón «Menú», junto con cerrar sesión; en escritorio, en la barra lateral.
+// Arrancan ocultos y se muestran al saber quién es el usuario.
+const accesos = [
+	{ id: 'panel', texto: 'Panel de administración', href: '/panel', icono: Settings },
+	{ id: 'miembros', texto: 'Miembros de mi centro', href: '/miembros', icono: UsersRound },
+] as const;
+
 const ruta = Astro.url.pathname;
 const esActual = (href: string) => (href === '/' ? ruta === '/' : ruta === href || ruta.startsWith(`${href}/`));
 ---
 
 <nav
 	aria-label="Principal"
-	class="group/nav fixed inset-x-0 bottom-0 z-20 border-t border-white/15 bg-brand-700 text-white lg:top-16 lg:border-t-0 lg:bg-brand-800 lg:right-auto lg:w-14 lg:overflow-hidden lg:transition-[width] lg:duration-150 lg:ease-in-out lg:has-[a:hover]:w-52.5 lg:has-[a:focus-visible]:w-52.5 motion-reduce:transition-none dark:border-white/10 dark:bg-noche-barra dark:lg:shadow-[inset_-1px_0_0_rgb(255_255_255/0.1)]"
+	class="group/nav fixed inset-x-0 bottom-0 z-20 border-t border-white/15 bg-brand-700 text-white lg:top-16 lg:border-t-0 lg:bg-brand-800 lg:right-auto lg:w-14 lg:overflow-hidden lg:transition-[width] lg:duration-150 lg:ease-in-out lg:has-[:is(a,button):hover]:w-58 lg:has-[:is(a,button):focus-visible]:w-58 motion-reduce:transition-none dark:border-white/10 dark:bg-noche-barra dark:lg:shadow-[inset_-1px_0_0_rgb(255_255_255/0.1)]"
 >
-	<ul class="flex justify-around gap-1 p-1.5 lg:flex-col lg:justify-start">
+	<ul class="flex justify-around gap-1 p-1.5 lg:h-full lg:flex-col lg:justify-start">
 		{
 			enlaces.map(({ icono: Dibujo, ...enlace }) => (
 				<li class="flex-1 lg:flex-none">
@@ -31,12 +42,114 @@ const esActual = (href: string) => (href === '/' ? ruta === '/' : ruta === href 
 						class="flex flex-col items-center gap-1 rounded-md py-2 text-xs font-medium transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white aria-[current=page]:bg-white/20 lg:h-11 lg:flex-row lg:gap-3 lg:px-3 lg:py-0 lg:text-sm lg:font-normal lg:aria-[current=page]:font-bold"
 					>
 						<Dibujo class="size-6 lg:size-5" />
-						<span class="whitespace-nowrap transition-opacity duration-150 lg:opacity-0 lg:group-has-[a:hover]/nav:opacity-100 lg:group-has-[a:focus-visible]/nav:opacity-100">
+						<span class="whitespace-nowrap transition-opacity duration-150 lg:opacity-0 lg:group-has-[:is(a,button):hover]/nav:opacity-100 lg:group-has-[:is(a,button):focus-visible]/nav:opacity-100">
 							{enlace.texto}
 						</span>
 					</a>
 				</li>
 			))
 		}
+		<li data-acceso="menu" hidden class="flex-1 lg:hidden [&[hidden]]:hidden">
+			<button
+				type="button"
+				popovertarget="menu-accesos"
+				class="flex w-full cursor-pointer flex-col items-center gap-1 rounded-md py-2 text-xs font-medium transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+			>
+				<Menu class="size-6" />
+				Menú
+			</button>
+		</li>
+		{
+			accesos.map(({ icono: Dibujo, ...acceso }) => (
+				<li data-acceso={acceso.id} hidden class="hidden lg:block [&[hidden]]:hidden">
+					<a
+						href={acceso.href}
+						aria-current={esActual(acceso.href) ? 'page' : undefined}
+						class="flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white aria-[current=page]:bg-white/20 aria-[current=page]:font-bold"
+					>
+						<Dibujo class="size-5 shrink-0" />
+						<span class="whitespace-nowrap opacity-0 transition-opacity duration-150 group-has-[:is(a,button):hover]/nav:opacity-100 group-has-[:is(a,button):focus-visible]/nav:opacity-100">
+							{acceso.texto}
+						</span>
+					</a>
+				</li>
+			))
+		}
+		<li data-acceso="salir" hidden class="mt-auto hidden lg:block [&[hidden]]:hidden">
+			<button
+				type="button"
+				data-salir
+				class="flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white cursor-pointer disabled:cursor-wait"
+			>
+				<LogOut class="size-5 shrink-0" />
+				<span
+					role="status"
+					class="whitespace-nowrap opacity-0 transition-opacity duration-150 group-has-[:is(a,button):hover]/nav:opacity-100 group-has-[:is(a,button):focus-visible]/nav:opacity-100"
+				>
+					Cerrar sesión
+				</span>
+			</button>
+		</li>
 	</ul>
 </nav>
+
+<div
+	id="menu-accesos"
+	popover
+	class="fixed inset-auto right-2 bottom-20 w-64 max-w-[calc(100vw-1rem)] rounded-md border border-neutral-200 bg-white py-1 text-neutral-900 shadow-lg lg:hidden dark:border-neutral-700 dark:bg-noche-superficie dark:text-neutral-200"
+>
+	{
+		accesos.map(({ icono: Dibujo, ...acceso }) => (
+			<a
+				data-acceso={acceso.id}
+				href={acceso.href}
+				hidden
+				aria-current={esActual(acceso.href) ? 'page' : undefined}
+				class="flex min-h-11 w-full items-center gap-3 px-4 text-left font-medium transition hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 dark:hover:bg-neutral-800 dark:focus-visible:outline-brand-300 aria-[current=page]:font-bold [&[hidden]]:hidden"
+			>
+				<Dibujo class="size-5 shrink-0" />
+				{acceso.texto}
+			</a>
+		))
+	}
+	<button
+		type="button"
+		data-salir
+		class="flex min-h-11 w-full items-center gap-3 px-4 text-left font-medium transition hover:bg-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 dark:hover:bg-neutral-800 dark:focus-visible:outline-brand-300 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+	>
+		<LogOut class="size-5 shrink-0" />
+		<span role="status">Cerrar sesión</span>
+	</button>
+</div>
+
+<script>
+	import { centrosQueConduce, cerrarSesion, esAdministrador, obtenerUsuario } from '../scripts/sesion';
+
+	for (const boton of document.querySelectorAll<HTMLButtonElement>('nav [data-salir], #menu-accesos [data-salir]')) {
+		boton.addEventListener('click', async () => {
+			boton.disabled = true;
+			try {
+				await cerrarSesion();
+			} catch {
+				boton.querySelector('span')!.textContent = 'Falló. Probá de nuevo';
+				boton.disabled = false;
+			}
+		});
+	}
+
+	function mostrar(acceso: string, visible: boolean) {
+		for (const elemento of document.querySelectorAll<HTMLElement>(`[data-acceso="${acceso}"]`)) elemento.hidden = !visible;
+	}
+
+	obtenerUsuario()
+		.then((usuario) => {
+			mostrar('menu', !!usuario);
+			mostrar('salir', !!usuario);
+			mostrar('panel', esAdministrador(usuario));
+			// Los administradores entran desde el panel.
+			mostrar('miembros', !esAdministrador(usuario) && centrosQueConduce(usuario).length > 0);
+		})
+		.catch(() => {
+			// Sin API no se sabe si hay sesión: los accesos quedan ocultos.
+		});
+</script>
