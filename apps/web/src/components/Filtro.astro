@@ -1,0 +1,22 @@
+---
+// Selector con la etiqueta adentro del recuadro. Las opciones van en el slot.
+interface Props {
+	etiqueta: string;
+	nombre: string;
+}
+
+const { etiqueta, nombre } = Astro.props;
+---
+
+<label
+	class="flex h-11 w-full min-w-0 items-stretch overflow-hidden rounded-md border border-neutral-300 bg-white focus-within:outline-2 focus-within:outline-brand-600 sm:w-auto dark:border-neutral-700 dark:bg-noche-superficie dark:focus-within:outline-brand-300"
+>
+	<span
+		class="flex items-center bg-brand-50 px-3 text-sm font-medium text-neutral-600 dark:bg-brand-950 dark:text-neutral-300"
+	>
+		{etiqueta}:
+	</span>
+	<select name={nombre} class="min-w-0 flex-1 bg-white px-3 outline-none dark:bg-noche-superficie">
+		<slot />
+	</select>
+</label>

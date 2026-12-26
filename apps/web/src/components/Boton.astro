@@ -1,24 +1,23 @@
 ---
 interface Props {
 	href: string;
-	variante?: 'primario' | 'claro';
+	variante?: 'primario' | 'borde';
 }
 
 const { href, variante = 'primario' } = Astro.props;
 
-// Cada variante trae sus propios colores de foco y de modo oscuro, porque ninguno sirve en ambos modos.
 const variantes = {
-	primario:
-		'bg-brand-700 text-white shadow-sm hover:bg-brand-800 focus-visible:outline-brand-600 dark:bg-brand-400 dark:text-brand-950 dark:hover:bg-brand-300 dark:focus-visible:outline-brand-300',
-	claro: 'bg-white text-brand-900 shadow-sm hover:bg-brand-50 focus-visible:outline-white',
+	primario: 'border-transparent bg-linear-120 from-brand-700 to-brand-600 text-white hover:from-brand-800 hover:to-brand-700',
+	borde:
+		'border-brand-700 bg-white text-neutral-900 hover:bg-brand-50 dark:border-brand-400 dark:bg-noche-superficie dark:text-neutral-100 dark:hover:bg-brand-950',
 };
 ---
 
 <a
 	href={href}
 	class:list={[
-		'inline-flex w-full items-center justify-center rounded-md px-6 py-3 text-base font-semibold transition sm:w-auto',
-		'focus-visible:outline-2 focus-visible:outline-offset-2',
+		'flex min-h-11 w-full items-center justify-center gap-2 rounded-md border px-5 py-2 font-medium transition sm:inline-flex sm:w-auto',
+		'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300',
 		variantes[variante],
 	]}
 >

@@ -1,16 +1,28 @@
 ---
 import '../styles/global.css';
 import Header from '../components/Header.astro';
+import Navegacion from '../components/Navegacion.astro';
 import Footer from '../components/Footer.astro';
+import ModalTerminos from '../components/ModalTerminos.astro';
+import { VERSION_TERMINOS } from '../data/terminos';
 
 interface Props {
 	title: string;
+	/** Texto que se muestra en la barra superior. */
+	ubicacion: string;
+	/** Enlace a la página de arriba, que se muestra en la barra antes de la ubicación. */
+	volver?: { texto: string; href: string };
+	/** Bloquea la página hasta aceptar los términos. Sólo /terminos lo desactiva. */
+	pedirTerminos?: boolean;
 	description?: string;
 }
 
 const {
 	title,
-	description = 'Apuntes, parciales y finales de la Licenciatura en Sistemas de la UNLu, organizados por materia.',
+	ubicacion,
+	volver,
+	pedirTerminos = true,
+	description = 'Apuntes, parciales y finales que comparten los estudiantes, ordenados por carrera y materia. Sitio no oficial.',
 } = Astro.props;
 ---
 
@@ -20,24 +32,47 @@ const {
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="description" content={description} />
-		<meta name="color-scheme" content="light dark" />
+		<!-- Va en línea y antes de los estilos para que el modo oscuro no parpadee al cargar -->
+		<script is:inline>
+			try {
+				if (localStorage.getItem('modo') === 'oscuro') document.documentElement.classList.add('dark');
+			} catch {}
+		</script>
+		{
+			pedirTerminos && (
+				<script is:inline define:vars={{ VERSION_TERMINOS }}>
+					let aceptados = null;
+					try {
+						aceptados = localStorage.getItem('terminos');
+					} catch {}
+					if (aceptados !== VERSION_TERMINOS) document.documentElement.classList.add('sin-aceptar');
+				</script>
+			)
+		}
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="icon" href="/favicon.ico" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link
 			rel="stylesheet"
-			href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400..700&family=Public+Sans:wght@400..700&display=swap"
+			href="https://fonts.googleapis.com/css2?family=Roboto:wght@400..700&family=Roboto+Condensed:wght@400..700&display=swap"
 		/>
 		<title>{title}</title>
 	</head>
 	<body
-		class="flex min-h-dvh flex-col bg-neutral-50 font-sans text-neutral-800 antialiased dark:bg-neutral-950 dark:text-neutral-200"
+		class="min-h-dvh bg-neutral-100 font-sans text-neutral-900 antialiased dark:bg-noche-fondo dark:text-neutral-200"
 	>
-		<Header />
-		<main class="flex-1">
-			<slot />
-		</main>
-		<Footer />
+		{pedirTerminos && <ModalTerminos />}
+		<Header ubicacion={ubicacion} volver={volver} />
+		<Navegacion />
+		<!-- El espacio de abajo (celular) y de la izquierda (escritorio) es el lugar de la navegación fija -->
+		<div class="pb-20 lg:pb-0 lg:pl-14">
+			<div class="mx-auto max-w-[110rem] px-3 pt-6 sm:px-5">
+				<main>
+					<slot />
+				</main>
+				<Footer />
+			</div>
+		</div>
 	</body>
 </html>

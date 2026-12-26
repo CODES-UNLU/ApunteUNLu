@@ -1,15 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import AvisoDatosPersonales from '../components/AvisoDatosPersonales.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import TituloPagina from '../components/TituloPagina.astro';
+import TituloSeccion from '../components/TituloSeccion.astro';
 
-// Circuito de un aporte: primero lo revisa un administrador, después se publica.
+// Circuito de un aporte: primero lo revisa el centro de estudiantes de la carrera, después se publica.
 const pasos = [
 	{
-		titulo: 'Elegí el tipo y la materia',
-		descripcion: 'Indicá si es un apunte o resumen, un parcial o un final, y a qué materia corresponde.',
+		titulo: 'Elegí la carrera y la materia',
+		descripcion: 'Indicá de qué carrera y materia es, y si es un apunte o resumen, un parcial o un final.',
 	},
 	{
-		titulo: 'Un administrador lo revisa',
-		descripcion: 'Nada se publica directamente: cada aporte se aprueba antes de aparecer en el material.',
+		titulo: 'El centro de estudiantes lo revisa',
+		descripcion: 'Nada se publica directamente. Si tiene datos personales, se puede rechazar o demorar hasta censurarlos.',
 	},
 	{
 		titulo: 'Queda publicado',
@@ -42,70 +46,66 @@ const antiguedad = [
 ];
 ---
 
-<Layout title="Subir material · ApunteUNLu">
-	<section class="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
-		<p class="font-semibold tracking-wide text-accent-700 uppercase dark:text-accent-300">Aportes</p>
-		<h1 class="mt-3 font-display text-4xl font-semibold tracking-tight text-brand-950 sm:text-5xl dark:text-brand-50">
-			Subir material
-		</h1>
-		<p class="mt-4 max-w-xl text-lg leading-relaxed text-neutral-700 dark:text-neutral-300">
-			Antes de publicarse, todo aporte lo revisa un administrador. Así el material queda ordenado y al día para toda la carrera.
-		</p>
-
-		<!-- Aviso: se destaca porque cambia cómo se espera la publicación -->
-		<aside
-			class="mt-10 max-w-2xl rounded-2xl bg-brand-50 p-6 ring-1 ring-brand-100 sm:p-7 dark:bg-brand-950 dark:ring-brand-900"
-		>
-			<p class="font-display text-xl font-semibold text-brand-950 dark:text-brand-50">Antes de subir</p>
-			<p class="mt-3 leading-relaxed text-neutral-700 dark:text-neutral-300">
-				Priorizamos el material reciente: lo de hasta 3 años aparece primero. Después viene el material de referencia (de 3 a
-				5 años) y el de años anteriores (más de 5).
+<Layout title="Subir material · Apuntes" ubicacion="Subir material">
+	<div class="grid gap-6">
+		<Tarjeta>
+			<TituloPagina>Subir material</TituloPagina>
+			<p class="mt-4 max-w-prose leading-relaxed">
+				Antes de publicarse, todo aporte lo revisa el centro de estudiantes de la carrera. Solo se puede subir material de
+				las carreras que ya tienen un centro a cargo.
 			</p>
-		</aside>
+			<p class="mt-4 max-w-prose rounded-md border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-neutral-700 dark:bg-neutral-800">
+				Próximamente: el formulario para compartir apuntes, parciales y finales.
+			</p>
+		</Tarjeta>
+
+		<AvisoDatosPersonales />
 
 		<!-- Circuito: lista numerada porque son pasos en orden -->
-		<h2 class="mt-16 font-display text-3xl font-semibold tracking-tight text-brand-950 sm:text-4xl dark:text-brand-50">
-			Cómo funciona
-		</h2>
-		<ol class="mt-8 grid gap-8 md:grid-cols-3 md:gap-10">
-			{
-				pasos.map((paso, indice) => (
-					<li class="flex flex-col gap-2 border-t-2 border-accent-200 pt-6 dark:border-accent-800">
-						<span class="font-display text-3xl font-semibold text-accent-700 dark:text-accent-300" aria-hidden="true">
-							{indice + 1}
-						</span>
-						<h3 class="text-lg font-semibold text-brand-950 dark:text-brand-50">{paso.titulo}</h3>
-						<p class="leading-relaxed text-neutral-700 dark:text-neutral-300">{paso.descripcion}</p>
-					</li>
-				))
-			}
-		</ol>
-
-		<!-- Antigüedad: lista con un punto de color por categoría, son tres niveles del mismo tipo -->
-		<h2 class="mt-16 font-display text-3xl font-semibold tracking-tight text-brand-950 sm:text-4xl dark:text-brand-50">
-			Antigüedad del material
-		</h2>
-		<dl class="mt-8 divide-y divide-neutral-200 border-y border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-			{
-				antiguedad.map((nivel) => (
-					<div class="grid gap-2 py-7 sm:grid-cols-[14rem_1fr] sm:gap-10 sm:py-8">
-						<dt class="flex items-center gap-3 font-display text-2xl font-semibold text-brand-950 dark:text-brand-50">
-							<span class={`size-2.5 shrink-0 rounded-full ${nivel.punto}`} aria-hidden="true"></span>
-							<span>
-								{nivel.titulo}
-								<span class="mt-1 block font-sans text-base font-medium text-neutral-500 dark:text-neutral-400">
-									{nivel.rango}
-								</span>
+		<Tarjeta>
+			<TituloSeccion>Cómo funciona</TituloSeccion>
+			<ol class="mt-5 grid gap-6 md:grid-cols-3">
+				{
+					pasos.map((paso, indice) => (
+						<li class="flex gap-4">
+							<span
+								class="grid size-10 shrink-0 place-items-center rounded-full border-2 border-brand-700 font-bold text-brand-700 dark:border-brand-400 dark:text-brand-300"
+								aria-hidden="true"
+							>
+								{indice + 1}
 							</span>
-						</dt>
-						<dd class="max-w-prose text-lg leading-relaxed text-neutral-700 dark:text-neutral-300">{nivel.descripcion}</dd>
-					</div>
-				))
-			}
-		</dl>
+							<div>
+								<h3 class="font-bold">{paso.titulo}</h3>
+								<p class="mt-1 leading-relaxed text-neutral-600 dark:text-neutral-400">{paso.descripcion}</p>
+							</div>
+						</li>
+					))
+				}
+			</ol>
+		</Tarjeta>
 
-		<p class="mt-12 max-w-xl text-neutral-600 dark:text-neutral-400">
-			Próximamente: el formulario para compartir apuntes, parciales y finales.
-		</p>
-	</section>
+		<!-- Antigüedad: un punto de color por categoría, son tres niveles del mismo tipo -->
+		<Tarjeta>
+			<TituloSeccion>Antigüedad del material</TituloSeccion>
+			<p class="mt-4 max-w-prose leading-relaxed">
+				Priorizamos el material reciente: aparece primero en cada materia.
+			</p>
+			<dl class="mt-2 divide-y divide-neutral-200 dark:divide-white/10">
+				{
+					antiguedad.map((nivel) => (
+						<div class="grid gap-1 py-4 sm:grid-cols-[13rem_1fr] sm:gap-6">
+							<dt class="flex items-baseline gap-3 font-bold">
+								<span class={`size-2.5 shrink-0 rounded-full ${nivel.punto}`} aria-hidden="true" />
+								<span>
+									{nivel.titulo}
+									<span class="block text-sm font-normal text-neutral-600 dark:text-neutral-400">{nivel.rango}</span>
+								</span>
+							</dt>
+							<dd class="max-w-prose leading-relaxed">{nivel.descripcion}</dd>
+						</div>
+					))
+				}
+			</dl>
+		</Tarjeta>
+	</div>
 </Layout>

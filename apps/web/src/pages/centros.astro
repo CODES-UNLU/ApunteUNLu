@@ -1,0 +1,79 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Boton from '../components/Boton.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import TituloPagina from '../components/TituloPagina.astro';
+import TituloSeccion from '../components/TituloSeccion.astro';
+import { carrerasAbiertas } from '../data/carreras';
+import { MAIL_CONTACTO } from '../data/terminos';
+
+const tareas = [
+	'Revisa cada aporte antes de publicarlo.',
+	'Rechaza o censura el material que tenga datos personales.',
+	'Responde los pedidos para quitar material.',
+	'Mantiene al día las materias y los planes de su carrera.',
+];
+
+const asunto = 'Afiliación de un centro de estudiantes';
+const cuerpo = [
+	'Centro de estudiantes:',
+	'Carrera o carreras:',
+	'Nombre y apellido:',
+	'Cargo (presidencia o vicepresidencia):',
+].join('\r\n');
+const correo = `mailto:${MAIL_CONTACTO}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+---
+
+<Layout title="Centros de estudiantes · Apuntes" ubicacion="Centros de estudiantes">
+	<div class="grid gap-6">
+		<Tarjeta>
+			<TituloPagina>¿No está tu carrera? Pedísela a tu centro</TituloPagina>
+			<p class="mt-4 max-w-prose text-lg leading-relaxed">
+				Cada carrera se abre cuando su centro de estudiantes se afilia. Esa decisión la toma el centro, pero tu pedido cuenta.
+			</p>
+			<p class="mt-3 max-w-prose leading-relaxed">
+				Acercate o escribile por sus canales, contale que existe este sitio y pedile que se sume. Si varios compañeros
+				insisten con el mismo pedido, es más fácil que lo tenga en cuenta.
+			</p>
+		</Tarjeta>
+
+		<Tarjeta>
+			<TituloSeccion>Qué hace un centro afiliado</TituloSeccion>
+			<ul class="mt-4 max-w-prose list-disc space-y-2 pl-5 leading-relaxed">
+				{tareas.map((tarea) => <li>{tarea}</li>)}
+			</ul>
+			<p class="mt-4 max-w-prose leading-relaxed">El CODES desarrolla y mantiene el sitio.</p>
+		</Tarjeta>
+
+		<Tarjeta>
+			<TituloSeccion>Afiliar un centro</TituloSeccion>
+			<p class="mt-4 max-w-prose leading-relaxed">
+				<strong>Solo puede pedirlo la presidencia o la vicepresidencia del centro de estudiantes.</strong> No tomamos
+				solicitudes de otras personas.
+			</p>
+			<p class="mt-3 max-w-prose leading-relaxed">
+				Para acreditar la identidad y el cargo, podemos pedir la sede, el número de documento y el número de legajo. Los
+				usamos solo para esa verificación. No los mandes en el primer mail: si hacen falta, te los pedimos.
+			</p>
+			<div class="mt-5"><Boton href={correo} variante="borde">Solicitar la afiliación</Boton></div>
+			<p class="mt-3 max-w-prose text-neutral-600 dark:text-neutral-400">
+				Se abre un mail para <span class="font-medium break-words">{MAIL_CONTACTO}</span>. Indicá el centro, la carrera, tu
+				nombre y tu cargo.
+			</p>
+		</Tarjeta>
+
+		<Tarjeta>
+			<TituloSeccion>Centros afiliados</TituloSeccion>
+			<dl class="mt-2 divide-y divide-neutral-200 dark:divide-white/10">
+				{
+					carrerasAbiertas.map((carrera) => (
+						<div class="py-3">
+							<dt class="font-bold">{carrera.centro}</dt>
+							<dd class="text-neutral-600 dark:text-neutral-400">{carrera.nombre}</dd>
+						</div>
+					))
+				}
+			</dl>
+		</Tarjeta>
+	</div>
+</Layout>

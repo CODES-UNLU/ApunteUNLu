@@ -1,0 +1,136 @@
+---
+import Menu from '@lucide/astro/icons/menu';
+import X from '@lucide/astro/icons/x';
+import type { GetStaticPaths } from 'astro';
+import Layout from '../../../layouts/Layout.astro';
+import Boton from '../../../components/Boton.astro';
+import MenuTipos from '../../../components/MenuTipos.astro';
+import Tarjeta from '../../../components/Tarjeta.astro';
+import TituloPagina from '../../../components/TituloPagina.astro';
+import TituloSeccion from '../../../components/TituloSeccion.astro';
+import { carrerasAbiertas, type Carrera } from '../../../data/carreras';
+import type { MateriaDePlan } from '../../../data/materias';
+import { tipos } from '../../../data/tipos';
+
+// Una página por código: si la materia está en los dos planes, comparte el material.
+export const getStaticPaths = (() =>
+	carrerasAbiertas.flatMap((carrera) => {
+		const materias = carrera.materias ?? [];
+		return [...new Set(materias.map((materia) => materia.codigo))].map((codigo) => ({
+			params: { carrera: carrera.id, codigo },
+			props: { carrera, enPlanes: materias.filter((materia) => materia.codigo === codigo) },
+		}));
+	})) satisfies GetStaticPaths;
+
+interface Props {
+	carrera: Carrera;
+	enPlanes: MateriaDePlan[];
+}
+
+const { carrera, enPlanes } = Astro.props;
+const [materia] = enPlanes;
+---
+
+<Layout
+	title={`${materia.nombre} · Apuntes`}
+	ubicacion={materia.nombre}
+	volver={{ texto: carrera.corto, href: `/carreras/${carrera.id}` }}
+	description={`Apuntes, parciales y finales de ${materia.nombre}, ${carrera.nombre}.`}
+>
+	<!-- Celular y tablet: botón que abre el menú en un panel lateral. Se ve de 38px, pero se puede tocar en 46px -->
+	<button
+		id="abrir-menu"
+		type="button"
+		aria-haspopup="dialog"
+		class="relative mb-3.5 grid size-9.5 cursor-pointer place-items-center rounded-md bg-brand-700 text-white after:absolute after:-inset-1 transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden dark:focus-visible:outline-brand-300"
+	>
+		<Menu class="size-5" />
+		<span class="sr-only">Elegir tipo de material. Viendo: <span id="tipo-actual">Todo</span></span>
+	</button>
+
+	<dialog
+		id="menu-lateral"
+		aria-label="Tipos de material"
+		class="top-16 m-0 h-[calc(100dvh-4rem)] max-h-none w-[78%] max-w-75 -translate-x-full bg-neutral-100 p-2.5 text-neutral-900 transition-all transition-discrete duration-300 backdrop:top-16 backdrop:bg-black/40 open:translate-x-0 motion-reduce:transition-none lg:hidden starting:open:-translate-x-full dark:bg-noche-superficie dark:text-neutral-200"
+	>
+		<button
+			id="cerrar-menu"
+			type="button"
+			class="ml-auto flex h-11 cursor-pointer items-center gap-2 rounded px-2 text-neutral-600 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-neutral-300 dark:focus-visible:outline-brand-300"
+		>
+			Cerrar
+			<X class="size-5" />
+		</button>
+		<nav aria-label="Tipos de material"><MenuTipos /></nav>
+	</dialog>
+
+	<div class="grid items-start gap-6 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+		<!-- Escritorio: el mismo menú, siempre a la vista -->
+		<nav aria-label="Tipos de material" class="hidden lg:sticky lg:top-22 lg:block"><MenuTipos /></nav>
+
+		<div class="grid gap-6">
+			<Tarjeta>
+				<TituloPagina>
+					{materia.mostrarCodigo && `${materia.codigo} - `}{materia.nombre}
+				</TituloPagina>
+				<ul class="mt-4 text-neutral-600 dark:text-neutral-400">
+					{
+						enPlanes.map((item) => (
+							<li>
+								Plan {item.plan}: {item.anio}.º año, {item.cuatrimestre}.º cuatrimestre
+							</li>
+						))
+					}
+				</ul>
+				<div class="mt-5">
+					<Boton href={`/carreras/${carrera.id}`} variante="borde">Ver todas las materias</Boton>
+				</div>
+			</Tarjeta>
+
+			{
+				tipos.map((tipo) => (
+					<div data-tipo={tipo.id}>
+						<Tarjeta>
+							<TituloSeccion>{tipo.titulo}</TituloSeccion>
+							<p class="mt-4 text-neutral-600 dark:text-neutral-400">{tipo.vacio}</p>
+						</Tarjeta>
+					</div>
+				))
+			}
+		</div>
+	</div>
+</Layout>
+
+<script>
+	// El menú filtra por tipo según el # de la dirección. Sin JavaScript se ven todos.
+	const enlaces = [...document.querySelectorAll<HTMLAnchorElement>('[data-menu-tipo]')];
+	const tipoActual = document.querySelector<HTMLElement>('#tipo-actual')!;
+	const menu = document.querySelector<HTMLDialogElement>('#menu-lateral')!;
+	const secciones = [...document.querySelectorAll<HTMLElement>('[data-tipo]')];
+
+	function mostrarTipo() {
+		const pedido = location.hash.slice(1);
+		const tipo = secciones.some((seccion) => seccion.dataset.tipo === pedido) ? pedido : '';
+
+		for (const seccion of secciones) seccion.hidden = tipo !== '' && seccion.dataset.tipo !== tipo;
+		for (const enlace of enlaces) {
+			if (enlace.hash.slice(1) === tipo) {
+				enlace.setAttribute('aria-current', 'true');
+				tipoActual.textContent = enlace.textContent.trim();
+			} else enlace.removeAttribute('aria-current');
+		}
+	}
+
+	document.querySelector('#abrir-menu')!.addEventListener('click', () => menu.showModal());
+	// Se cierra con "Cerrar", al elegir un tipo o al tocar afuera (ahí el evento llega al propio dialog).
+	menu.addEventListener('click', (evento) => {
+		const tocado = evento.target as Element;
+		const { right } = menu.getBoundingClientRect();
+		if (tocado.closest('a, #cerrar-menu') || (tocado === menu && evento.clientX > right)) menu.close();
+	});
+	// Si la pantalla se agranda, el menú ya está en la columna: el panel no puede quedar bloqueando la página.
+	matchMedia('(width >= 64rem)').addEventListener('change', () => menu.close());
+
+	window.addEventListener('hashchange', mostrarTipo);
+	mostrarTipo();
+</script>

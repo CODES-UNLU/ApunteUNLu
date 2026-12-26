@@ -1,0 +1,12 @@
+---
+// Entran tantas tarjetas de unos 300px como permita el ancho, así no quedan huecos en ninguna pantalla.
+interface Props {
+	id: string;
+}
+
+const { id } = Astro.props;
+---
+
+<ul id={id} class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-x-5 gap-y-4 sm:gap-y-7">
+	<slot />
+</ul>

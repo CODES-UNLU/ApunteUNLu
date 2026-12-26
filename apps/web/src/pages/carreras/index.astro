@@ -1,0 +1,99 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Boton from '../../components/Boton.astro';
+import Buscador from '../../components/Buscador.astro';
+import Filtro from '../../components/Filtro.astro';
+import GrillaAulas from '../../components/GrillaAulas.astro';
+import TarjetaAula from '../../components/TarjetaAula.astro';
+import { carrerasAbiertas, grupos } from '../../data/carreras';
+
+// Las abiertas van primero. El resto queda en el orden de los grupos.
+const listado = grupos
+	.flatMap((grupo) => grupo.carreras.map((carrera) => ({ carrera, grupo })))
+	.sort((a, b) => Number(!!b.carrera.centro) - Number(!!a.carrera.centro));
+---
+
+<Layout title="Carreras · Apuntes" ubicacion="Carreras">
+	<h1 class="sr-only">Carreras</h1>
+
+	<div class="grid items-start gap-x-5 gap-y-8 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_18.75rem]">
+		<div>
+			<form id="filtros" class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap" role="search">
+				<Buscador etiqueta="Buscar carrera" />
+				<Filtro etiqueta="Tipo" nombre="tipo">
+					<option value="">Todas</option>
+					{grupos.map((grupo) => <option>{grupo.titulo}</option>)}
+				</Filtro>
+			</form>
+			<p id="cantidad" class="my-3 text-sm text-neutral-600 dark:text-neutral-400" aria-live="polite"></p>
+
+			<GrillaAulas id="carreras">
+				{
+					listado.map(({ carrera, grupo }) => (
+						<TarjetaAula
+							href={carrera.centro && `/carreras/${carrera.id}`}
+							titulo={carrera.nombre}
+							detalle={carrera.centro ? `Administra: ${carrera.centro}` : 'Esperando a su centro de estudiantes'}
+							icono={carrera.icono}
+							etiqueta={carrera.centro && 'Abierta'}
+							data-tipo={grupo.titulo}
+						/>
+					))
+				}
+			</GrillaAulas>
+		</div>
+
+		<!-- Columna lateral, en el lugar de "Sucesos recientes" de las aulas. En celular va al final -->
+		<aside class="lg:sticky lg:top-22">
+			<h2 class="text-base after:mt-3 after:block after:h-1 after:w-14 after:bg-brand-700 dark:after:bg-brand-400">
+				Centros afiliados
+			</h2>
+			<ul class="mt-4 space-y-2">
+				{
+					carrerasAbiertas.map((carrera) => (
+						<li class="relative rounded-md bg-white py-2.5 pr-3.5 pl-5.5 shadow-xs before:absolute before:inset-y-2.5 before:left-2 before:w-1 before:rounded before:bg-brand-700 dark:bg-noche-superficie dark:before:bg-brand-400">
+							<p class="text-sm font-bold">{carrera.centro}</p>
+							<p class="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">{carrera.nombre}</p>
+						</li>
+					))
+				}
+			</ul>
+			<p class="mt-5 leading-relaxed">
+				¿No está abierta la tuya? Pedile a tu centro de estudiantes que se afilie: es quien administra los apuntes de cada
+				carrera.
+			</p>
+			<div class="mt-4"><Boton href="/centros">Cómo sumar mi carrera</Boton></div>
+		</aside>
+	</div>
+</Layout>
+
+<script>
+	import { coincide } from '../../scripts/busqueda';
+
+	const formulario = document.querySelector<HTMLFormElement>('#filtros')!;
+	const cantidad = document.querySelector<HTMLElement>('#cantidad')!;
+	const tarjetas = [...document.querySelectorAll<HTMLElement>('#carreras > li')];
+
+	function filtrar() {
+		const datos = new FormData(formulario);
+		const texto = String(datos.get('texto'));
+		const tipo = datos.get('tipo');
+		let visibles = 0;
+
+		for (const tarjeta of tarjetas) {
+			const visible =
+				(!tipo || tarjeta.dataset.tipo === tipo) && coincide(tarjeta.querySelector('h2')!.textContent, texto);
+			tarjeta.hidden = !visible;
+			if (visible) visibles++;
+		}
+
+		cantidad.textContent =
+			visibles === 0
+				? 'No encontramos carreras con esos filtros. Probá con otro nombre o tipo.'
+				: `${visibles} ${visibles === 1 ? 'carrera' : 'carreras'}`;
+	}
+
+	formulario.addEventListener('input', filtrar);
+	formulario.addEventListener('submit', (evento) => evento.preventDefault());
+	window.addEventListener('pageshow', filtrar);
+</script>
