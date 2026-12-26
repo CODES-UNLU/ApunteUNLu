@@ -15,9 +15,12 @@ const tareas = [
 ];
 
 const asunto = 'Afiliación de un centro de estudiantes';
-const cuerpo = ['Centro de estudiantes:', 'Carrera o carreras:', 'Nombre y apellido:', 'Cargo (presidencia o vicepresidencia):'].join(
-	'\r\n',
-);
+const cuerpo = [
+	'Centro de estudiantes:',
+	'Carrera o carreras:',
+	'Nombre y apellido:',
+	'Cargo (presidencia o vicepresidencia):',
+].join('\r\n');
 const correo = `mailto:${MAIL_CONTACTO}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 ---
 
@@ -45,8 +48,12 @@ const correo = `mailto:${MAIL_CONTACTO}?subject=${encodeURIComponent(asunto)}&bo
 		<Tarjeta>
 			<TituloSeccion>Afiliar un centro</TituloSeccion>
 			<p class="mt-4 max-w-prose leading-relaxed">
-				<strong>Solo puede pedirlo la presidencia o la vicepresidencia del centro de estudiantes.</strong> Podemos pedir que se
-				acredite el cargo. No tomamos solicitudes de otras personas.
+				<strong>Solo puede pedirlo la presidencia o la vicepresidencia del centro de estudiantes.</strong> No tomamos
+				solicitudes de otras personas.
+			</p>
+			<p class="mt-3 max-w-prose leading-relaxed">
+				Para acreditar la identidad y el cargo, podemos pedir la sede, el número de documento y el número de legajo. Los
+				usamos solo para esa verificación. No los mandes en el primer mail: si hacen falta, te los pedimos.
 			</p>
 			<div class="mt-5"><Boton href={correo} variante="borde">Solicitar la afiliación</Boton></div>
 			<p class="mt-3 max-w-prose text-neutral-600 dark:text-neutral-400">
