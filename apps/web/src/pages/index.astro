@@ -6,6 +6,7 @@ import Tarjeta from '../components/Tarjeta.astro';
 import TituloPagina from '../components/TituloPagina.astro';
 import TituloSeccion from '../components/TituloSeccion.astro';
 import { carrerasAbiertas } from '../data/carreras';
+import { REPOSITORIO } from '../data/terminos';
 import { tipos } from '../data/tipos';
 
 // Es una secuencia real de pasos, por eso se numera.
@@ -48,6 +49,16 @@ const pasos = [
 				tu centro que se sume.
 			</p>
 			<div class="mt-5"><Boton href="/centros" variante="borde">Cómo sumar mi carrera</Boton></div>
+		</Tarjeta>
+
+		<Tarjeta id="otras-universidades">
+			<TituloSeccion>¿Estudiás en otra universidad?</TituloSeccion>
+			<p class="mt-4 max-w-prose text-xl leading-relaxed font-bold">Esta plataforma es solo para las carreras de la UNLu.</p>
+			<p class="mt-3 max-w-prose leading-relaxed">
+				El código es público y tiene Licencia MIT, así que podés copiarlo y adaptarlo a los requisitos de tu universidad. Esa
+				versión queda a tu cargo: no la revisamos ni respondemos por ella.
+			</p>
+			<div class="mt-5"><Boton href={REPOSITORIO} variante="borde">Ver el código en GitHub</Boton></div>
 		</Tarjeta>
 
 		<Tarjeta id="material">

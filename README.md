@@ -6,6 +6,26 @@ Plataforma para subir y compartir **apuntes**, **parciales viejos** y **finales*
 
 Proyecto desarrollado por el **CODES** (Centro Organizado de Estudiantes de Sistemas · UNLu).
 
+# ⚠️ Solo para la UNLu
+
+**Esta plataforma es solo para la Universidad Nacional de Luján, y se va a mantener así.** No está pensada para otras universidades.
+
+**No aceptamos pull requests para adaptarla a otras universidades.**
+
+<a id="otras-universidades"></a>
+
+### ¿Querés usarla en otra universidad?
+
+El código tiene [Licencia MIT](LICENSE): podés hacer un fork y adaptarlo.
+
+- **La adaptación queda a tu cargo.** Tenés que ajustarla a los requisitos, las normas y las leyes que correspondan a tu universidad, y mantenerla vos.
+- **No es un proyecto nuestro.** El CODES no revisa, no avala ni da soporte a los forks y las copias.
+- **Usá otro nombre y tus propios datos de contacto**, para que nadie confunda tu sitio con este.
+
+### Copias y usos malintencionados
+
+El código es público y cualquiera puede copiarlo, también para hacer un sitio falso que engañe a la gente y le robe datos. **El CODES no se hace responsable por el uso que terceros hagan del código**, sea el original o una versión modificada. Si encontrás una copia que se hace pasar por este sitio, no cargues tus datos y avisanos a `contacto@codesunlu.com.ar`.
+
 ## 📌 Alcance
 
 - Abarca todas las carreras de pregrado y grado. El material se organiza por carrera y materia.
@@ -109,6 +129,9 @@ Las reglas principales son:
 
 ## 🤝 Contribuir
 
+Leé [`CONTRIBUTING.md`](CONTRIBUTING.md) antes de abrir un pull request.
+
+- No se aceptan cambios para adaptar la plataforma a otras universidades.
 - Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en español (ver `CLAUDE.md`).
 - Usar siempre `bun`; no se versiona `pnpm-lock.yaml`, `package-lock.json` ni `yarn.lock`.
 
