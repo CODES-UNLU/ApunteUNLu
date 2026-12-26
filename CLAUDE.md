@@ -61,6 +61,13 @@ Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en 
 
 - Usar versiones con soporte largo (LTS / LTSC) siempre que la herramienta las ofrezca. En .NET, solo versiones LTS; la del SDK se fija en `global.json`.
 
+### Hosting: planes gratuitos
+
+- **Web:** Cloudflare Workers (`apuntes-unlu`, en `wrangler.jsonc`). `apps/web/worker.js` pasa `/api` a la API. Cada archivo del sitio puede pesar hasta 25 MiB.
+- **API:** Azure App Service (`unluapunte`), **plan gratuito F1**. Al fusionar a `main` se publica y aplica las migraciones al arrancar.
+- **Archivos:** Azure Blob Storage, Cloudflare R2 y Garage en un servidor propio que está al límite: no sumarle trabajo ni pedir un túnel.
+- El F1 **no tiene Always On** (la API se duerme sin uso) y limita la CPU a 60 minutos por día, la memoria a 1 GB y la salida a 165 MB. No proponer funciones que necesiten un plan pago ni tareas que dependan de una hora exacta, y evitar que la API procese o transfiera de más.
+
 ### Usuarios y base de datos: PostgreSQL + EF Core + ASP.NET Core Identity
 
 - La base de datos es **PostgreSQL**, accedida con **Entity Framework Core** (`Npgsql.EntityFrameworkCore.PostgreSQL`) y migraciones en `apps/api/Data/Migrations`.
