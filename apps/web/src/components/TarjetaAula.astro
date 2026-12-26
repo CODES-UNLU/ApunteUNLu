@@ -1,6 +1,7 @@
 ---
-// Tarjeta con franja de color, como las de "Aulas". Va dentro de una lista: es un <li>.
-import type { HTMLAttributes } from 'astro/types';
+// Tarjeta con las proporciones de las de "Aulas": unos 300px de ancho y portada de 49:27 (más baja en celular).
+// Va dentro de GrillaAulas: es un <li>.
+import type { ComponentProps, HTMLAttributes } from 'astro/types';
 import Icono from './Icono.astro';
 
 interface Props extends HTMLAttributes<'li'> {
@@ -9,32 +10,67 @@ interface Props extends HTMLAttributes<'li'> {
 	detalle: string;
 	/** Clase de color de fondo, por ejemplo `bg-anio-1`. */
 	fondo: string;
-	nivel?: 'h2' | 'h3';
+	icono?: ComponentProps<typeof Icono>['nombre'];
+	/** Etiqueta sobre la portada. */
+	etiqueta?: string;
+	/** Todavía no tiene material: en celular va sin portada ni pie, para que la lista no sea eterna. */
+	pendiente?: boolean;
 }
 
-const { href, titulo, detalle, fondo, nivel: Titulo = 'h2', ...resto } = Astro.props;
+const { href, titulo, detalle, fondo, icono = 'material', etiqueta, pendiente = false, ...resto } = Astro.props;
 ---
 
 <li
 	{...resto}
-	class="group relative flex flex-col overflow-hidden rounded-[10px] bg-white shadow-xs transition hover:shadow-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 dark:bg-noche-superficie dark:has-focus-visible:outline-brand-300"
+	class="group relative isolate flex flex-col overflow-hidden rounded-[10px] bg-white shadow-xs transition hover:shadow-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 dark:bg-noche-superficie dark:has-focus-visible:outline-brand-300"
 >
-	<div class={`relative h-24 overflow-hidden text-white ${fondo}`} aria-hidden="true">
-		<div class="absolute inset-0 bg-linear-135 from-white/25 to-transparent to-60%"></div>
-		<Icono nombre="material" class="absolute -right-3 -bottom-7 size-32 opacity-20" />
+	<!-- Tinte apenas visible del color de la tarjeta -->
+	<div class={`absolute inset-0 -z-10 opacity-6 dark:opacity-15 ${fondo}`} aria-hidden="true"></div>
+
+	<div
+		class:list={['relative aspect-3/1 place-items-center text-white', fondo, pendiente ? 'hidden sm:grid' : 'grid', 'sm:aspect-49/27']}
+		aria-hidden="true"
+	>
+		<div class="absolute inset-0 bg-linear-135 from-white/30 via-transparent to-black/15"></div>
+		<Icono nombre={icono} class="relative size-14 opacity-85 sm:size-20" />
 	</div>
-	<div class="flex-1 px-5 pt-4 pb-3">
-		<Titulo class="text-lg leading-snug font-bold">
+	{
+		etiqueta && (
+			<span class="absolute top-3 right-3 rounded-full bg-white px-3 py-1 text-xs font-bold text-brand-700 shadow-md">
+				{etiqueta}
+			</span>
+		)
+	}
+
+	<div class="flex-1 px-5 pt-4 pb-4">
+		<h2 class="text-lg leading-snug font-bold">
 			<a href={href} class="outline-none after:absolute after:inset-0">{titulo}</a>
-		</Titulo>
+		</h2>
 		<p class="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400">{detalle}</p>
 	</div>
-	<div class={`m-3 mt-0 flex justify-center rounded-[10px] p-2 ${fondo}`} aria-hidden="true">
+
+	<div
+		class:list={[
+			'relative mx-3 mb-3 justify-center overflow-hidden rounded-[10px] p-2',
+			pendiente ? 'hidden sm:flex' : ['flex shadow-md', fondo],
+		]}
+		aria-hidden="true"
+	>
+		{
+			pendiente ? (
+				<div class={`absolute inset-0 opacity-12 dark:opacity-30 ${fondo}`} />
+			) : (
+				<div class="absolute inset-0 bg-linear-135 from-white/28 to-transparent to-60%" />
+			)
+		}
 		<span
-			class="flex items-center gap-1.5 rounded-md bg-white px-4 py-1.5 text-sm font-bold text-neutral-900 transition group-hover:bg-neutral-100"
+			class:list={[
+				'relative flex h-7.5 items-center gap-1.5 rounded-md px-3.5 text-[0.8125rem] font-bold',
+				pendiente ? 'text-neutral-700 dark:text-neutral-200' : 'bg-white text-neutral-900',
+			]}
 		>
-			Ver material
-			<Icono nombre="flecha" class="size-4" />
+			{pendiente ? 'Cómo abrirla' : 'Ver material'}
+			<Icono nombre="flecha" class="size-3.5" />
 		</span>
 	</div>
 </li>

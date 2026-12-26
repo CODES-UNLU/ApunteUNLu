@@ -18,9 +18,10 @@ export interface Carrera {
  * Para abrir una carrera, su centro de estudiantes tiene que aceptar participar.
  * Recién ahí se completan `centro` y `materias`.
  */
-export const grupos: { titulo: string; carreras: Carrera[] }[] = [
+export const grupos: { titulo: string; fondo: string; carreras: Carrera[] }[] = [
 	{
 		titulo: 'Ingenierías',
+		fondo: 'bg-anio-4',
 		carreras: [
 			{ id: 'agronomia', nombre: 'Ingeniería Agronómica', corto: 'Agronomía' },
 			{ id: 'alimentos', nombre: 'Ingeniería en Alimentos', corto: 'Alimentos' },
@@ -29,6 +30,7 @@ export const grupos: { titulo: string; carreras: Carrera[] }[] = [
 	},
 	{
 		titulo: 'Licenciaturas y Contador Público',
+		fondo: 'bg-anio-2',
 		carreras: [
 			{ id: 'administracion', nombre: 'Licenciatura en Administración', corto: 'Administración' },
 			{ id: 'biologia', nombre: 'Licenciatura en Ciencias Biológicas', corto: 'Biología' },
@@ -55,6 +57,7 @@ export const grupos: { titulo: string; carreras: Carrera[] }[] = [
 	},
 	{
 		titulo: 'Profesorados',
+		fondo: 'bg-anio-3',
 		carreras: [
 			{ id: 'prof-biologia', nombre: 'Profesorado en Ciencias Biológicas', corto: 'Prof. en Biología' },
 			{ id: 'prof-educacion', nombre: 'Profesorado en Ciencias de la Educación', corto: 'Prof. en Educación' },
@@ -68,6 +71,7 @@ export const grupos: { titulo: string; carreras: Carrera[] }[] = [
 	},
 	{
 		titulo: 'Pregrado',
+		fondo: 'bg-anio-5',
 		carreras: [
 			{ id: 'ciencia-de-datos', nombre: 'Analista Universitario en Ciencias de Datos', corto: 'Ciencias de Datos' },
 			{ id: 'industrias-lacteas', nombre: 'Tecnicatura Universitaria en Industrias Lácteas', corto: 'Industrias Lácteas' },
