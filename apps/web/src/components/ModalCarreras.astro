@@ -1,0 +1,217 @@
+---
+// Pide las carreras que cursa el usuario. Se abre solo al iniciar sesión si todavía no eligió ninguna,
+// después de la bienvenida y los términos. También se abre desde el botón de cuenta de la barra superior.
+import { grupos } from '../data/carreras';
+
+interface Props {
+	/** Se abre solo si falta elegir. En /terminos no, para poder leerlos. */
+	automatico: boolean;
+}
+
+const { automatico } = Astro.props;
+const foco =
+	'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300';
+---
+
+<dialog
+	id="modal-carreras"
+	aria-labelledby="titulo-mis-carreras"
+	data-automatico={automatico ? '' : undefined}
+	class="m-0 h-dvh max-h-none w-full max-w-none flex-col bg-white text-neutral-900 backdrop:bg-black/60 open:flex sm:m-auto sm:h-auto sm:max-h-[90dvh] sm:max-w-xl sm:rounded-lg sm:shadow-xl dark:bg-noche-superficie dark:text-neutral-200"
+>
+	<h2
+		id="titulo-mis-carreras"
+		tabindex="-1"
+		autofocus
+		class="bg-brand-700 px-4 py-3.5 text-lg font-medium text-white outline-none sm:px-6 dark:bg-brand-900"
+	>
+		¿Qué carreras estás cursando?
+	</h2>
+
+	<form class="flex min-h-0 flex-1 flex-col">
+		<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+			<p class="leading-relaxed">Elegí una o dos, que es el máximo que se puede cursar a la vez. Las podés cambiar cuando quieras desde el botón de tu cuenta.</p>
+			{
+				grupos.map((grupo) => (
+					<fieldset data-tipo={grupo.titulo} class="mt-5" hidden>
+						<legend class="font-bold">{grupo.titulo}</legend>
+						<div data-opciones class="mt-1" />
+					</fieldset>
+				))
+			}
+			<div class="mt-6 border-t border-neutral-200 pt-4 dark:border-neutral-700">
+				<p class="text-sm break-words text-neutral-600 dark:text-neutral-400">
+					Entraste como <strong data-email></strong>
+				</p>
+				<button
+					type="button"
+					data-salir
+					class:list={[
+						'min-h-11 cursor-pointer font-medium text-brand-700 underline underline-offset-4 dark:text-brand-300',
+						foco,
+					]}
+				>
+					Cerrar sesión
+				</button>
+			</div>
+		</div>
+
+		<div class="border-t border-neutral-200 px-4 py-3 sm:px-6 dark:border-neutral-700">
+			<p data-error role="alert" class="font-medium text-anio-5 not-empty:mb-2 dark:text-red-300"></p>
+			<div class="flex flex-col gap-2 sm:flex-row-reverse">
+				<button
+					type="submit"
+					class:list={[
+						'min-h-11 cursor-pointer rounded-md bg-brand-700 px-5 font-medium text-white transition hover:bg-brand-800 disabled:cursor-wait disabled:opacity-60',
+						foco,
+					]}
+				>
+					Guardar
+				</button>
+				<button
+					type="button"
+					data-cerrar
+					class:list={[
+						'min-h-11 cursor-pointer rounded-md border border-neutral-300 px-5 font-medium transition hover:bg-neutral-100 dark:border-neutral-600 dark:hover:bg-neutral-800',
+						foco,
+					]}
+				>
+					Ahora no
+				</button>
+			</div>
+		</div>
+	</form>
+
+	<template>
+		<label class="flex min-h-11 cursor-pointer items-center gap-3 py-1.5 has-disabled:cursor-not-allowed has-disabled:opacity-50">
+			<input type="checkbox" name="carrera" class="size-5 shrink-0 accent-brand-700" />
+			<span></span>
+		</label>
+	</template>
+</dialog>
+
+<script>
+	import type { CarreraListada, UsuarioActual } from '@apunteunlu/shared';
+	import { obtenerUsuario } from '../scripts/sesion';
+
+	/** Máximo de carreras simultáneas (artículo 14, Resolución HCS N° 446/25). La API también lo controla. */
+	const MAXIMO = 2;
+	const POSPUESTO = 'carreras_pospuesto';
+	const raiz = document.documentElement;
+	const modal = document.querySelector<HTMLDialogElement>('#modal-carreras')!;
+	const formulario = modal.querySelector('form')!;
+	const guardar = modal.querySelector<HTMLButtonElement>('[type="submit"]')!;
+	const error = modal.querySelector<HTMLElement>('[data-error]')!;
+	const plantilla = modal.querySelector('template')!;
+
+	/** Con el máximo elegido, las demás se deshabilitan hasta desmarcar alguna. */
+	function limitar() {
+		const casillas = [...formulario.querySelectorAll<HTMLInputElement>('[name="carrera"]')];
+		const completo = casillas.filter((casilla) => casilla.checked).length >= MAXIMO;
+		for (const casilla of casillas) casilla.disabled = completo && !casilla.checked;
+	}
+	formulario.addEventListener('change', limitar);
+
+	async function abrir(usuario: UsuarioActual) {
+		error.textContent = '';
+		modal.querySelector('[data-email]')!.textContent = usuario.email;
+		if (!modal.open) modal.showModal();
+
+		guardar.disabled = true;
+		try {
+			const respuesta = await fetch('/api/carreras');
+			if (!respuesta.ok) throw new Error();
+			const carreras: CarreraListada[] = await respuesta.json();
+
+			for (const grupo of modal.querySelectorAll('fieldset')) {
+				const opciones = carreras
+					.filter((carrera) => carrera.tipo === grupo.dataset.tipo)
+					.map((carrera) => {
+						const opcion = plantilla.content.cloneNode(true) as DocumentFragment;
+						const casilla = opcion.querySelector('input')!;
+						casilla.value = carrera.id;
+						casilla.checked = usuario.carrerasCursadas.includes(carrera.id);
+						opcion.querySelector('span')!.textContent = carrera.nombre;
+						return opcion;
+					});
+				grupo.hidden = opciones.length === 0;
+				grupo.querySelector('[data-opciones]')!.replaceChildren(...opciones);
+			}
+			limitar();
+			guardar.disabled = false;
+		} catch {
+			error.textContent = 'No pudimos cargar las carreras. Cerrá esta ventana y probá de nuevo.';
+		}
+	}
+
+	formulario.addEventListener('submit', async (evento) => {
+		evento.preventDefault();
+		const carreraIds = new FormData(formulario).getAll('carrera').map(String);
+		if (carreraIds.length === 0) {
+			error.textContent = 'Elegí al menos una carrera.';
+			return;
+		}
+
+		error.textContent = '';
+		guardar.disabled = true;
+		try {
+			const respuesta = await fetch('/api/auth/me/carreras', {
+				method: 'PUT',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ carreraIds }),
+			});
+			if (!respuesta.ok) throw new Error();
+			const usuario = await obtenerUsuario();
+			if (usuario) usuario.carrerasCursadas = carreraIds;
+			modal.close();
+		} catch {
+			error.textContent = 'No pudimos guardar tus carreras. Probá de nuevo.';
+		} finally {
+			guardar.disabled = false;
+		}
+	});
+
+	modal.querySelector('[data-cerrar]')!.addEventListener('click', () => modal.close());
+	// También al cerrar con Escape: no se vuelve a pedir hasta la próxima visita.
+	modal.addEventListener('close', () => {
+		try {
+			sessionStorage.setItem(POSPUESTO, '1');
+		} catch {
+			// Si el navegador bloquea el almacenamiento, se vuelve a pedir en la próxima página.
+		}
+	});
+
+	modal.querySelector('[data-salir]')!.addEventListener('click', async () => {
+		try {
+			const respuesta = await fetch('/api/auth/logout', { method: 'POST' });
+			if (!respuesta.ok) throw new Error();
+			sessionStorage.removeItem(POSPUESTO);
+			location.reload();
+		} catch {
+			error.textContent = 'No pudimos cerrar la sesión. Probá de nuevo.';
+		}
+	});
+
+	async function abrirSiFalta() {
+		// Primero van la bienvenida y los términos: sus avisos vuelven a llamar a esta función.
+		if (raiz.classList.contains('intro-activa') || raiz.classList.contains('sin-aceptar')) return;
+		try {
+			const usuario = await obtenerUsuario();
+			if (!usuario || usuario.carrerasCursadas.length > 0 || sessionStorage.getItem(POSPUESTO)) return;
+			await abrir(usuario);
+		} catch {
+			// Sin API, el sitio se usa igual.
+		}
+	}
+
+	window.addEventListener('apuntes:abrir-carreras', async () => {
+		const usuario = await obtenerUsuario();
+		if (usuario) await abrir(usuario);
+	});
+
+	if (modal.hasAttribute('data-automatico')) {
+		window.addEventListener('apuntes:intro-terminada', abrirSiFalta);
+		window.addEventListener('apuntes:terminos-aceptados', abrirSiFalta);
+		abrirSiFalta();
+	}
+</script>

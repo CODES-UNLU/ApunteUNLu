@@ -43,6 +43,50 @@ namespace Api.Data.Migrations
                     b.ToTable("AdministradoresCarreras");
                 });
 
+            modelBuilder.Entity("Api.Models.Carrera", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Corto")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Carreras");
+                });
+
+            modelBuilder.Entity("Api.Models.CarreraCursada", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CarreraId")
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("UsuarioId", "CarreraId");
+
+                    b.HasIndex("CarreraId");
+
+                    b.ToTable("CarrerasCursadas");
+                });
+
             modelBuilder.Entity("Api.Models.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -245,11 +289,38 @@ namespace Api.Data.Migrations
 
             modelBuilder.Entity("Api.Models.AdministradorCarrera", b =>
                 {
+                    b.HasOne("Api.Models.Carrera", "Carrera")
+                        .WithMany()
+                        .HasForeignKey("CarreraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Api.Models.Usuario", "Usuario")
                         .WithMany("CarrerasAdministradas")
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Carrera");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Api.Models.CarreraCursada", b =>
+                {
+                    b.HasOne("Api.Models.Carrera", "Carrera")
+                        .WithMany()
+                        .HasForeignKey("CarreraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Api.Models.Usuario", "Usuario")
+                        .WithMany("CarrerasCursadas")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Carrera");
 
                     b.Navigation("Usuario");
                 });
@@ -308,6 +379,8 @@ namespace Api.Data.Migrations
             modelBuilder.Entity("Api.Models.Usuario", b =>
                 {
                     b.Navigation("CarrerasAdministradas");
+
+                    b.Navigation("CarrerasCursadas");
                 });
 #pragma warning restore 612, 618
         }

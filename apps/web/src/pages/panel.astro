@@ -3,33 +3,187 @@ import Layout from '../layouts/Layout.astro';
 import Tarjeta from '../components/Tarjeta.astro';
 import TituloPagina from '../components/TituloPagina.astro';
 import TituloSeccion from '../components/TituloSeccion.astro';
+import { grupos } from '../data/carreras';
 
-// Página informativa, sin enlaces desde el sitio. Antes de sumar funciones hay que restringirla a administradores.
-const secciones = [
-	{
-		titulo: 'Roles de usuarios',
-		descripcion: 'Próximamente: las cuentas nuevas entran como estudiantes y los administradores se asignan a mano.',
-	},
-	{
-		titulo: 'Moderación de material',
-		descripcion: 'Próximamente: revisar apuntes, parciales y finales antes de publicarlos.',
-	},
-];
+// El HTML es público y no tiene datos: la API controla el rol en cada pedido.
+const campo =
+	'mt-1 block min-h-11 w-full rounded-md border border-neutral-300 bg-white px-3 text-base focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-neutral-700 dark:bg-noche-fondo dark:focus-visible:outline-brand-300';
+const boton =
+	'min-h-11 w-full cursor-pointer rounded-md bg-brand-700 px-5 font-medium text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-wait disabled:opacity-60 sm:w-auto dark:focus-visible:outline-brand-300';
+const resumen =
+	'min-h-11 cursor-pointer py-2.5 font-medium focus-visible:outline-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300';
 ---
 
 <Layout title="Panel · Apuntes" ubicacion="Administración">
 	<div class="grid gap-6">
 		<Tarjeta>
 			<TituloPagina>Panel</TituloPagina>
-			<p class="mt-4 max-w-prose leading-relaxed">Herramientas para mantener el material y las cuentas de Apuntes.</p>
+			<p id="estado-panel" role="status" class="mt-4 max-w-prose leading-relaxed">Comprobando tu cuenta…</p>
 		</Tarjeta>
-		{
-			secciones.map((seccion) => (
-				<Tarjeta>
-					<TituloSeccion>{seccion.titulo}</TituloSeccion>
-					<p class="mt-4 max-w-prose leading-relaxed">{seccion.descripcion}</p>
-				</Tarjeta>
-			))
-		}
+
+		<div id="administrar-carreras" hidden>
+			<Tarjeta>
+				<TituloSeccion>Carreras</TituloSeccion>
+				<p class="mt-4 max-w-prose leading-relaxed">
+					Las inactivas no aparecen en el listado ni se pueden elegir. Para abrir una carrera nueva también hace falta
+					cargar su centro y sus materias en el código.
+				</p>
+
+				<details class="mt-4 rounded-md border border-neutral-200 px-4 dark:border-neutral-700">
+					<summary class={resumen}>Agregar una carrera</summary>
+					<form id="nueva-carrera" class="grid gap-4 pt-2 pb-4 sm:grid-cols-2">
+						<label>Nombre<input name="nombre" required maxlength="200" class={campo} /></label>
+						<label>Nombre corto<input name="corto" required maxlength="60" class={campo} /></label>
+						<label>
+							Identificador
+							<input
+								name="id"
+								required
+								maxlength="64"
+								pattern="[a-z0-9]+(-[a-z0-9]+)*"
+								title="Minúsculas sin tildes, números y guiones"
+								autocapitalize="none"
+								aria-describedby="ayuda-id"
+								class={campo}
+							/>
+							<span id="ayuda-id" class="mt-1 block text-sm text-neutral-600 dark:text-neutral-400">
+								Va en la dirección, por ejemplo trabajo-social. No se puede cambiar.
+							</span>
+						</label>
+						<label>
+							Tipo
+							<select name="tipo" required class={campo}>{grupos.map((grupo) => <option>{grupo.titulo}</option>)}</select>
+						</label>
+						<div class="sm:col-span-2">
+							<button class={boton}>Agregar</button>
+							<p data-resultado role="status" class="mt-2 empty:hidden"></p>
+						</div>
+					</form>
+				</details>
+
+				<ul id="lista-carreras" class="mt-4 divide-y divide-neutral-200 dark:divide-neutral-700"></ul>
+			</Tarjeta>
+		</div>
 	</div>
+
+	<template id="plantilla-carrera">
+		<li>
+			<details>
+				<summary class={resumen}>
+					<span data-nombre></span>
+					<span data-inactiva class="ml-1 text-sm font-normal text-neutral-600 dark:text-neutral-400">(inactiva)</span>
+				</summary>
+				<form class="grid gap-4 pt-2 pb-5 sm:grid-cols-2">
+					<label>Nombre<input name="nombre" required maxlength="200" class={campo} /></label>
+					<label>Nombre corto<input name="corto" required maxlength="60" class={campo} /></label>
+					<label>
+						Tipo
+						<select name="tipo" required class={campo}>{grupos.map((grupo) => <option>{grupo.titulo}</option>)}</select>
+					</label>
+					<label class="flex min-h-11 cursor-pointer items-center gap-3 sm:self-end">
+						<input type="checkbox" name="activa" class="size-5 shrink-0 accent-brand-700" />
+						Activa
+					</label>
+					<div class="sm:col-span-2">
+						<button class={boton}>Guardar cambios</button>
+						<p data-resultado role="status" class="mt-2 empty:hidden"></p>
+					</div>
+				</form>
+			</details>
+		</li>
+	</template>
 </Layout>
+
+<script>
+	import type { CarreraListada } from '@apunteunlu/shared';
+	import { esAdministrador, obtenerUsuario } from '../scripts/sesion';
+
+	const estado = document.querySelector<HTMLElement>('#estado-panel')!;
+	const seccion = document.querySelector<HTMLElement>('#administrar-carreras')!;
+	const lista = document.querySelector<HTMLElement>('#lista-carreras')!;
+	const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-carrera')!;
+	const alta = document.querySelector<HTMLFormElement>('#nueva-carrera')!;
+
+	/** Envía el formulario y muestra el resultado. Devuelve la carrera guardada, o `null` si falló. */
+	async function enviar(formulario: HTMLFormElement, metodo: string, ruta: string, datos: object) {
+		const boton = formulario.querySelector('button')!;
+		const resultado = formulario.querySelector<HTMLElement>('[data-resultado]')!;
+		resultado.textContent = '';
+		boton.disabled = true;
+		try {
+			const respuesta = await fetch(ruta, {
+				method: metodo,
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(datos),
+			});
+			if (respuesta.ok) {
+				resultado.textContent = 'Guardado.';
+				return (await respuesta.json()) as CarreraListada;
+			}
+			resultado.textContent =
+				respuesta.status === 409
+					? 'Ya existe una carrera con ese identificador.'
+					: respuesta.status === 401 || respuesta.status === 403
+						? 'Tu cuenta ya no tiene permiso. Volvé a iniciar sesión.'
+						: 'No pudimos guardar. Revisá los datos y probá de nuevo.';
+		} catch {
+			resultado.textContent = 'No pudimos guardar. Revisá tu conexión y probá de nuevo.';
+		} finally {
+			boton.disabled = false;
+		}
+		return null;
+	}
+
+	function crearFila(carrera: CarreraListada) {
+		const fila = (plantilla.content.cloneNode(true) as DocumentFragment).querySelector('li')!;
+		const formulario = fila.querySelector('form')!;
+		const campo = <T extends HTMLElement>(nombre: string) => formulario.elements.namedItem(nombre) as unknown as T;
+
+		const mostrar = (datos: CarreraListada) => {
+			fila.querySelector('[data-nombre]')!.textContent = datos.nombre;
+			fila.querySelector<HTMLElement>('[data-inactiva]')!.hidden = datos.activa;
+			campo<HTMLInputElement>('nombre').value = datos.nombre;
+			campo<HTMLInputElement>('corto').value = datos.corto;
+			campo<HTMLSelectElement>('tipo').value = datos.tipo;
+			campo<HTMLInputElement>('activa').checked = datos.activa;
+		};
+		mostrar(carrera);
+
+		formulario.addEventListener('submit', async (evento) => {
+			evento.preventDefault();
+			const datos = new FormData(formulario);
+			const guardada = await enviar(formulario, 'PUT', `/api/carreras/${encodeURIComponent(carrera.id)}`, {
+				...Object.fromEntries(datos),
+				activa: datos.has('activa'),
+			});
+			if (guardada) mostrar(guardada);
+		});
+		return fila;
+	}
+
+	alta.addEventListener('submit', async (evento) => {
+		evento.preventDefault();
+		const creada = await enviar(alta, 'POST', '/api/carreras', Object.fromEntries(new FormData(alta)));
+		if (!creada) return;
+		alta.reset();
+		lista.prepend(crearFila(creada));
+	});
+
+	try {
+		const usuario = await obtenerUsuario();
+		if (!esAdministrador(usuario)) {
+			estado.textContent = usuario
+				? 'Tu cuenta no tiene permiso para usar el panel.'
+				: 'Iniciá sesión con una cuenta de administrador para usar el panel.';
+		} else {
+			const respuesta = await fetch('/api/carreras/todas');
+			if (!respuesta.ok) throw new Error();
+			const carreras: CarreraListada[] = await respuesta.json();
+			lista.replaceChildren(...carreras.map(crearFila));
+			estado.textContent = 'Herramientas para mantener Apuntes.';
+			seccion.hidden = false;
+		}
+	} catch {
+		estado.textContent = 'No pudimos cargar el panel. Recargá la página para probar de nuevo.';
+	}
+</script>

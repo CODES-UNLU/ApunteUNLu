@@ -75,8 +75,17 @@
   --color-anio-6: #475569;
 }
 
+/* Hasta comprobar la sesión sólo se ve ese aviso (ver ControlSesion.astro). */
+.sin-sesion body > :not(#control-sesion) {
+  display: none !important;
+}
+
+.sin-sesion #control-sesion {
+  display: flex;
+}
+
 /* Hasta aceptar los términos sólo se ve el modal (ver ModalTerminos.astro). */
-.sin-aceptar body > :not(#modal-terminos):not(#pantalla-bienvenida) {
+.sin-aceptar body > :not(#modal-terminos):not(#pantalla-bienvenida):not(#control-sesion) {
   display: none !important;
 }
 

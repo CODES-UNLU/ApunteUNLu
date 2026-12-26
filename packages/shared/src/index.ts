@@ -11,4 +11,14 @@ export interface UsuarioActual {
   email: string;
   roles: string[];
   carrerasAdministradas: string[];
+  carrerasCursadas: string[];
+}
+
+/** Respuesta de `GET /api/carreras` y `GET /api/carreras/todas` (`CarreraDto`). */
+export interface CarreraListada {
+  id: string;
+  nombre: string;
+  corto: string;
+  tipo: string;
+  activa: boolean;
 }

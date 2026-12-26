@@ -11,4 +11,6 @@ public class Usuario : IdentityUser<Guid>
     public DateTimeOffset CreadoEn { get; set; } = DateTimeOffset.UtcNow;
 
     public ICollection<AdministradorCarrera> CarrerasAdministradas { get; set; } = [];
+
+    public ICollection<CarreraCursada> CarrerasCursadas { get; set; } = [];
 }

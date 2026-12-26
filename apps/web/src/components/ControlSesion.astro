@@ -1,0 +1,52 @@
+---
+// Exige sesión para ver la página. Layout.astro agrega la clase `sin-sesion` antes de dibujarla y global.css
+// oculta todo menos este aviso. No protege datos: el HTML es público y los permisos los controla la API.
+---
+
+<div
+	id="control-sesion"
+	role="status"
+	class="hidden min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center"
+>
+	<p data-mensaje>Comprobando tu sesión…</p>
+	<button
+		type="button"
+		hidden
+		class="min-h-11 cursor-pointer rounded-md bg-brand-700 px-5 font-medium text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300"
+	>
+		Probar de nuevo
+	</button>
+</div>
+
+<script>
+	import { obtenerUsuario } from '../scripts/sesion';
+
+	const aviso = document.querySelector<HTMLElement>('#control-sesion')!;
+	const reintentar = aviso.querySelector('button')!;
+	reintentar.addEventListener('click', () => location.reload());
+
+	function irAIngresar() {
+		const destino = new URL(location.href);
+		const parametros = new URLSearchParams();
+		// La API vuelve a la página pedida con este parámetro si falla el ingreso con Google.
+		if (destino.searchParams.has('error_sesion')) {
+			destino.searchParams.delete('error_sesion');
+			parametros.set('error_sesion', '1');
+		}
+		parametros.set('volver', destino.pathname + destino.search + destino.hash);
+		location.replace(`/ingresar?${parametros}`);
+	}
+
+	try {
+		const usuario = await obtenerUsuario();
+		if (usuario) document.documentElement.classList.remove('sin-sesion');
+		else {
+			document.documentElement.classList.add('sin-sesion');
+			irAIngresar();
+		}
+	} catch {
+		// Si la sesión ya se había comprobado en esta pestaña, la página sigue visible.
+		aviso.querySelector('[data-mensaje]')!.textContent = 'No pudimos comprobar tu sesión. Revisá tu conexión.';
+		reintentar.hidden = false;
+	}
+</script>

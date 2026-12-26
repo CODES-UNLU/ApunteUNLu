@@ -7,4 +7,7 @@ namespace Api.Models;
 public static class Roles
 {
     public const string Estudiante = "estudiante";
+
+    /// <summary>Rango más alto: administra el sitio entero. Se asigna a mano en la base (ver README).</summary>
+    public const string Administrador = "administrador";
 }

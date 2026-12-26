@@ -9,8 +9,8 @@ public class AdministradorCarrera
     public Guid UsuarioId { get; set; }
     public Usuario Usuario { get; set; } = null!;
 
-    /// <summary>Identificador de la carrera, igual al slug <c>id</c> de <c>apps/web/src/data/carreras.ts</c>.</summary>
     public string CarreraId { get; set; } = string.Empty;
+    public Carrera Carrera { get; set; } = null!;
 
     public DateTimeOffset AsignadoEn { get; set; } = DateTimeOffset.UtcNow;
 }

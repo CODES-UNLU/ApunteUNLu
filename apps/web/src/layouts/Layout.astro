@@ -1,9 +1,11 @@
 ---
 import '../styles/global.css';
+import ControlSesion from '../components/ControlSesion.astro';
 import Header from '../components/Header.astro';
 import Navegacion from '../components/Navegacion.astro';
 import Footer from '../components/Footer.astro';
 import ModalTerminos from '../components/ModalTerminos.astro';
+import ModalCarreras from '../components/ModalCarreras.astro';
 import PantallaBienvenida from '../components/PantallaBienvenida.astro';
 import { VERSION_TERMINOS } from '../data/terminos';
 
@@ -15,6 +17,10 @@ interface Props {
 	volver?: { texto: string; href: string };
 	/** Bloquea la página hasta aceptar los términos. Sólo /terminos lo desactiva. */
 	pedirTerminos?: boolean;
+	/** Sólo /ingresar y /terminos se ven sin iniciar sesión. */
+	requiereSesion?: boolean;
+	/** Menú y accesos de la barra superior. /ingresar no los muestra. */
+	navegacion?: boolean;
 	description?: string;
 }
 
@@ -23,6 +29,8 @@ const {
 	ubicacion,
 	volver,
 	pedirTerminos = true,
+	requiereSesion = true,
+	navegacion = true,
 	description = 'Apuntes, parciales y finales que comparten los estudiantes, ordenados por carrera y materia. Sitio no oficial.',
 } = Astro.props;
 ---
@@ -41,6 +49,17 @@ const {
 				if (sessionStorage.getItem('intro_vista') !== '1') document.documentElement.classList.add('intro-activa');
 			} catch {}
 		</script>
+		{
+			requiereSesion && (
+				<script is:inline>
+					let comprobada = null;
+					try {
+						comprobada = sessionStorage.getItem('con_sesion');
+					} catch {}
+					if (comprobada !== '1') document.documentElement.classList.add('sin-sesion');
+				</script>
+			)
+		}
 		{
 			pedirTerminos && (
 				<script is:inline define:vars={{ VERSION_TERMINOS }}>
@@ -65,12 +84,14 @@ const {
 	<body
 		class="min-h-dvh bg-neutral-100 font-sans text-neutral-900 antialiased dark:bg-noche-fondo dark:text-neutral-200"
 	>
+		{requiereSesion && <ControlSesion />}
 		<PantallaBienvenida />
 		{pedirTerminos && <ModalTerminos />}
-		<Header ubicacion={ubicacion} volver={volver} />
-		<Navegacion />
+		<ModalCarreras automatico={requiereSesion} />
+		<Header ubicacion={ubicacion} volver={volver} navegacion={navegacion} />
+		{navegacion && <Navegacion />}
 		<!-- El espacio de abajo (celular) y de la izquierda (escritorio) es el lugar de la navegación fija -->
-		<div class="pb-20 lg:pb-0 lg:pl-14">
+		<div class:list={navegacion && 'pb-20 lg:pb-0 lg:pl-14'}>
 			<div class="mx-auto max-w-[110rem] px-3 pt-6 sm:px-5">
 				<main>
 					<slot />

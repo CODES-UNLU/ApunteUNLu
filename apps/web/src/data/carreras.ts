@@ -46,6 +46,9 @@ export interface Carrera {
  * Oferta de pregrado y grado, según unlu.edu.ar (consultado el 25/12/2026):
  * /carreras-pregrado-grado.html y /pregrado.html.
  *
+ * El listado que administra el panel está en la base (tabla `Carreras`), y es el que define nombre, tipo y si se
+ * muestra. Esto se usa para dibujar la página antes de consultar la API, y para el ícono, el centro y las materias.
+ *
  * Para abrir una carrera, su centro de estudiantes tiene que aceptar participar.
  * Recién ahí se completan `centro` y `materias`.
  */

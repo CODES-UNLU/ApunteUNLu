@@ -1,6 +1,8 @@
 ---
 import ChevronRight from '@lucide/astro/icons/chevron-right';
+import CircleUser from '@lucide/astro/icons/circle-user';
 import Moon from '@lucide/astro/icons/moon';
+import Settings from '@lucide/astro/icons/settings';
 import Sun from '@lucide/astro/icons/sun';
 import Upload from '@lucide/astro/icons/upload';
 
@@ -9,9 +11,11 @@ interface Props {
 	ubicacion: string;
 	/** Enlace a la página de arriba, que se muestra antes de la ubicación. */
 	volver?: { texto: string; href: string };
+	/** Muestra los accesos a subir material e ingresar. */
+	navegacion: boolean;
 }
 
-const { ubicacion, volver } = Astro.props;
+const { ubicacion, volver, navegacion } = Astro.props;
 const esInicio = Astro.url.pathname === '/';
 ---
 
@@ -49,13 +53,48 @@ const esInicio = Astro.url.pathname === '/';
 		</div>
 
 		<div class="ml-auto flex shrink-0 items-center gap-1 lg:justify-self-end">
+			{
+				navegacion && (
+					<a
+						href="/subir"
+						class="hidden h-9 items-center gap-2 rounded bg-white/15 px-3.5 text-sm font-medium transition hover:bg-white/25 lg:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+					>
+						<Upload class="size-4" />
+						Subir material
+					</a>
+				)
+			}
+			<!-- Los tres arrancan ocultos: se muestran al saber si hay sesión -->
+			{
+				navegacion && (
+					<a
+						id="ingresar"
+						href="/ingresar"
+						hidden
+						class="flex h-11 items-center rounded px-3 text-sm font-medium transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white lg:h-10 [&[hidden]]:hidden"
+					>
+						Ingresar
+					</a>
+				)
+			}
 			<a
-				href="/subir"
-				class="hidden h-9 items-center gap-2 rounded bg-white/15 px-3.5 text-sm font-medium transition hover:bg-white/25 lg:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+				id="ir-al-panel"
+				href="/panel"
+				aria-label="Panel de administración"
+				hidden
+				class="grid size-11 place-items-center rounded transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white lg:size-10 [&[hidden]]:hidden"
 			>
-				<Upload class="size-4" />
-				Subir material
+				<Settings class="size-5" />
 			</a>
+			<button
+				id="mi-cuenta"
+				type="button"
+				aria-label="Mi cuenta y mis carreras"
+				hidden
+				class="grid size-11 cursor-pointer place-items-center rounded transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white lg:size-10 [&[hidden]]:hidden"
+			>
+				<CircleUser class="size-5" />
+			</button>
 			<button
 				id="cambiar-modo"
 				type="button"
@@ -71,6 +110,8 @@ const esInicio = Astro.url.pathname === '/';
 </header>
 
 <script>
+	import { esAdministrador, obtenerUsuario } from '../scripts/sesion';
+
 	const boton = document.querySelector<HTMLButtonElement>('#cambiar-modo')!;
 	const raiz = document.documentElement;
 
@@ -84,4 +125,17 @@ const esInicio = Astro.url.pathname === '/';
 			// Si el navegador bloquea el almacenamiento, el cambio dura sólo en esta página.
 		}
 	});
+
+	const cuenta = document.querySelector<HTMLButtonElement>('#mi-cuenta')!;
+	cuenta.addEventListener('click', () => window.dispatchEvent(new CustomEvent('apuntes:abrir-carreras')));
+
+	obtenerUsuario()
+		.then((usuario) => {
+			document.querySelector('#ingresar')?.toggleAttribute('hidden', !!usuario);
+			document.querySelector<HTMLElement>('#ir-al-panel')!.hidden = !esAdministrador(usuario);
+			cuenta.hidden = !usuario;
+		})
+		.catch(() => {
+			// Sin API no se puede ingresar, pero el sitio se usa igual.
+		});
 </script>
