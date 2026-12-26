@@ -1,32 +1,43 @@
 @import "tailwindcss";
 
+/* Como en las Aulas Virtuales, el sitio arranca en claro y el modo oscuro se elige con el botón de la barra. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
 /*
- * Paleta basada en la identidad visual de la UNLu (unlu.edu.ar) y del CODES (codesunlu.tech).
- * Escalas en OKLCH para que el brillo percibido avance parejo entre pasos.
- *  - brand: verde UNLu (#2c7733, matiz 145). Color principal: header, botones y títulos.
- *  - accent: teal CODES (#39c0c3 en el paso 400, matiz 197). Acento: números, bordes y cierre.
- *  - neutral: pizarra CODES (#2c3e50 en el paso 800, matiz 249). Textos, fondos y líneas.
+ * Paleta inspirada en las Aulas Virtuales de la UNLu, para que el sitio resulte familiar.
+ *  - brand: verde de las aulas (#006633 en el paso 700). Barras, botones, íconos y títulos.
+ *  - accent: teal CODES (#39c0c3 en el paso 400). Sólo como acento propio.
+ *  - neutral: grises azulados (#f1f3f6 de fondo, #1f2329 de texto).
+ *  - noche: fondos del modo oscuro. Las tarjetas y la barra superior son más oscuras que el fondo.
+ *  - anio-1 a anio-6: color de cada año de la carrera, como el color de cada aula.
  *
- * Accesibilidad (contraste WCAG verificado en modo claro y oscuro):
- *  - Texto normal: brand-700 o más oscuro sobre fondos claros; accent-700 o más oscuro sobre blanco.
- *  - accent-400 y más claros: sólo para texto grande, iconos o bordes, o sobre fondos oscuros.
- *  - Los tonos 50 y 100 son fondos, nunca texto.
+ * Accesibilidad:
+ *  - Texto normal: brand-700 o más oscuro sobre fondos claros; brand-300 o más claro sobre oscuros.
+ *  - Los colores anio-* llevan texto blanco encima; no usarlos como texto en modo oscuro.
  */
 @theme {
-  --font-display: "Literata", ui-serif, Georgia, serif;
-  --font-sans: "Public Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Roboto Condensed", "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
 
-  --color-brand-50: oklch(0.975 0.041 145);
-  --color-brand-100: oklch(0.945 0.046 145);
-  --color-brand-200: oklch(0.89 0.056 145);
-  --color-brand-300: oklch(0.825 0.068 145);
-  --color-brand-400: oklch(0.725 0.086 145);
-  --color-brand-500: oklch(0.615 0.106 145);
-  --color-brand-600: oklch(0.506 0.126 145);
-  --color-brand-700: oklch(0.44 0.126 145);
-  --color-brand-800: oklch(0.375 0.116 145);
-  --color-brand-900: oklch(0.31 0.095 145);
-  --color-brand-950: oklch(0.245 0.075 145);
+  --color-brand-50: #eef5f1;
+  --color-brand-100: #dcebe3;
+  --color-brand-200: #b8d6c6;
+  --color-brand-300: #86b99f;
+  --color-brand-400: #4f9a74;
+  --color-brand-500: #2b8056;
+  --color-brand-600: #137343;
+  --color-brand-700: #006633;
+  --color-brand-800: #00572b;
+  --color-brand-900: #004322;
+  --color-brand-950: #002b16;
 
   --color-accent-50: oklch(0.98 0.028 197.2);
   --color-accent-100: oklch(0.95 0.046 197.2);
@@ -40,15 +51,31 @@
   --color-accent-900: oklch(0.34 0.057 197.2);
   --color-accent-950: oklch(0.27 0.045 197.2);
 
-  --color-neutral-50: oklch(0.985 0.007 249);
-  --color-neutral-100: oklch(0.965 0.013 249);
-  --color-neutral-200: oklch(0.935 0.014 249);
-  --color-neutral-300: oklch(0.88 0.016 249);
-  --color-neutral-400: oklch(0.76 0.022 249);
-  --color-neutral-500: oklch(0.62 0.028 249);
-  --color-neutral-600: oklch(0.53 0.032 249);
-  --color-neutral-700: oklch(0.45 0.035 249);
-  --color-neutral-800: oklch(0.356 0.039 249);
-  --color-neutral-900: oklch(0.27 0.039 249);
-  --color-neutral-950: oklch(0.2 0.039 249);
+  --color-neutral-50: #f8f9fb;
+  --color-neutral-100: #f1f3f6;
+  --color-neutral-200: #e0e3e8;
+  --color-neutral-300: #cbd0d8;
+  --color-neutral-400: #a3aab6;
+  --color-neutral-500: #6b7382;
+  --color-neutral-600: #4b5260;
+  --color-neutral-700: #3b414d;
+  --color-neutral-800: #2c3139;
+  --color-neutral-900: #1f2329;
+  --color-neutral-950: #15181c;
+
+  --color-noche-fondo: #1c1e25;
+  --color-noche-superficie: #161922;
+  --color-noche-barra: #0b0d12;
+
+  --color-anio-1: #006633;
+  --color-anio-2: #006699;
+  --color-anio-3: #4338ca;
+  --color-anio-4: #855d00;
+  --color-anio-5: #a3341f;
+  --color-anio-6: #475569;
+}
+
+/* Hasta aceptar los términos sólo se ve el modal (ver ModalTerminos.astro). */
+.sin-aceptar body > :not(#modal-terminos) {
+  display: none !important;
 }

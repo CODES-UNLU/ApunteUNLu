@@ -1,0 +1,108 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Boton from '../../components/Boton.astro';
+import Buscador from '../../components/Buscador.astro';
+import Icono from '../../components/Icono.astro';
+import Tarjeta from '../../components/Tarjeta.astro';
+import TarjetaAula from '../../components/TarjetaAula.astro';
+import TituloSeccion from '../../components/TituloSeccion.astro';
+import { carrerasAbiertas, grupos } from '../../data/carreras';
+
+const sinCentro = grupos
+	.map((grupo) => ({ ...grupo, carreras: grupo.carreras.filter((carrera) => !carrera.centro) }))
+	.filter((grupo) => grupo.carreras.length > 0);
+---
+
+<Layout title="Carreras · Apuntes" ubicacion="Carreras">
+	<h1 class="sr-only">Carreras</h1>
+
+	<form id="buscar-carrera" role="search">
+		<Buscador etiqueta="Buscar carrera" />
+	</form>
+	<p id="cantidad" class="mt-4 text-sm text-neutral-600 dark:text-neutral-400" aria-live="polite"></p>
+
+	<section class="mt-3" data-grupo>
+		<h2 class="mb-3 text-xl">Abiertas</h2>
+		<ul class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+			{
+				carrerasAbiertas.map((carrera) => (
+					<TarjetaAula
+						href={`/carreras/${carrera.id}`}
+						titulo={carrera.nombre}
+						detalle={`Administra: ${carrera.centro}`}
+						fondo="bg-anio-1"
+						nivel="h3"
+						data-carrera
+					/>
+				))
+			}
+		</ul>
+	</section>
+
+	<!-- Lista compacta: son muchas y todavía no tienen material -->
+	<section class="mt-8" data-grupo>
+		<h2 class="text-xl">Esperando a su centro de estudiantes</h2>
+		<p class="mt-1 mb-4 max-w-prose text-neutral-600 dark:text-neutral-400">
+			Se abren cuando el centro de estudiantes de la carrera decide participar y administrar los apuntes.
+		</p>
+		<div class="grid items-start gap-5 lg:grid-cols-2">
+			{
+				sinCentro.map((grupo) => (
+					<div data-grupo>
+						<Tarjeta>
+							<h3 class="mb-2 font-bold">{grupo.titulo}</h3>
+							<ul class="divide-y divide-neutral-200 dark:divide-white/10">
+								{grupo.carreras.map((carrera) => (
+									<li data-carrera>
+										<a
+											href={`/carreras/${carrera.id}`}
+											class="flex min-h-12 items-center gap-3 rounded py-2 transition hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 dark:hover:bg-brand-950 dark:focus-visible:outline-brand-300"
+										>
+											<span class="h-5 w-1 shrink-0 rounded-full bg-neutral-400" aria-hidden="true" />
+											<span class="flex-1">{carrera.nombre}</span>
+											<Icono nombre="flecha" class="size-4 text-neutral-500 dark:text-neutral-400" />
+										</a>
+									</li>
+								))}
+							</ul>
+						</Tarjeta>
+					</div>
+				))
+			}
+		</div>
+	</section>
+
+	<div class="mt-8">
+		<Tarjeta>
+			<TituloSeccion>¿Sos de un centro de estudiantes?</TituloSeccion>
+			<p class="mt-4 max-w-prose leading-relaxed">Sumá a tu centro para abrir tu carrera y administrar sus apuntes.</p>
+			<div class="mt-5"><Boton href="/centros">Sumar a mi centro</Boton></div>
+		</Tarjeta>
+	</div>
+</Layout>
+
+<script>
+	import { coincide } from '../../scripts/busqueda';
+
+	const formulario = document.querySelector<HTMLFormElement>('#buscar-carrera')!;
+	const cantidad = document.querySelector<HTMLElement>('#cantidad')!;
+	const carreras = [...document.querySelectorAll<HTMLElement>('[data-carrera]')];
+	const grupos = [...document.querySelectorAll<HTMLElement>('[data-grupo]')];
+
+	function filtrar() {
+		const texto = String(new FormData(formulario).get('texto'));
+		for (const carrera of carreras) carrera.hidden = !coincide(carrera.querySelector('a')!.textContent, texto);
+		// Un grupo sin resultados no se muestra.
+		for (const grupo of grupos) grupo.hidden = !grupo.querySelector('[data-carrera]:not([hidden])');
+
+		const visibles = carreras.filter((carrera) => !carrera.hidden).length;
+		cantidad.textContent =
+			visibles === 0
+				? 'No encontramos esa carrera. Probá con otro nombre.'
+				: `${visibles} ${visibles === 1 ? 'carrera' : 'carreras'}`;
+	}
+
+	formulario.addEventListener('input', filtrar);
+	formulario.addEventListener('submit', (evento) => evento.preventDefault());
+	window.addEventListener('pageshow', filtrar);
+</script>

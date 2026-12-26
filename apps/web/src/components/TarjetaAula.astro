@@ -1,0 +1,40 @@
+---
+// Tarjeta con franja de color, como las de "Aulas". Va dentro de una lista: es un <li>.
+import type { HTMLAttributes } from 'astro/types';
+import Icono from './Icono.astro';
+
+interface Props extends HTMLAttributes<'li'> {
+	href: string;
+	titulo: string;
+	detalle: string;
+	/** Clase de color de fondo, por ejemplo `bg-anio-1`. */
+	fondo: string;
+	nivel?: 'h2' | 'h3';
+}
+
+const { href, titulo, detalle, fondo, nivel: Titulo = 'h2', ...resto } = Astro.props;
+---
+
+<li
+	{...resto}
+	class="group relative flex flex-col overflow-hidden rounded-[10px] bg-white shadow-xs transition hover:shadow-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 dark:bg-noche-superficie dark:has-focus-visible:outline-brand-300"
+>
+	<div class={`relative h-24 overflow-hidden text-white ${fondo}`} aria-hidden="true">
+		<div class="absolute inset-0 bg-linear-135 from-white/25 to-transparent to-60%"></div>
+		<Icono nombre="material" class="absolute -right-3 -bottom-7 size-32 opacity-20" />
+	</div>
+	<div class="flex-1 px-5 pt-4 pb-3">
+		<Titulo class="text-lg leading-snug font-bold">
+			<a href={href} class="outline-none after:absolute after:inset-0">{titulo}</a>
+		</Titulo>
+		<p class="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400">{detalle}</p>
+	</div>
+	<div class={`m-3 mt-0 flex justify-center rounded-[10px] p-2 ${fondo}`} aria-hidden="true">
+		<span
+			class="flex items-center gap-1.5 rounded-md bg-white px-4 py-1.5 text-sm font-bold text-neutral-900 transition group-hover:bg-neutral-100"
+		>
+			Ver material
+			<Icono nombre="flecha" class="size-4" />
+		</span>
+	</div>
+</li>

@@ -1,0 +1,87 @@
+---
+// Bloquea el sitio hasta que se aceptan los términos. El script de Layout.astro agrega la clase
+// `sin-aceptar` antes de dibujar la página y global.css oculta todo lo que no sea este modal.
+import AvisoNoOficial from './AvisoNoOficial.astro';
+import TextoTerminos from './TextoTerminos.astro';
+import { VERSION_TERMINOS } from '../data/terminos';
+---
+
+<dialog
+	id="modal-terminos"
+	aria-labelledby="titulo-terminos"
+	data-version={VERSION_TERMINOS}
+	class="m-0 h-dvh max-h-none w-full max-w-none flex-col bg-white text-neutral-900 backdrop:bg-neutral-100 open:flex sm:m-auto sm:h-auto sm:max-h-[90dvh] sm:max-w-2xl sm:rounded-lg sm:shadow-xl dark:bg-noche-superficie dark:text-neutral-200 dark:backdrop:bg-noche-fondo"
+>
+	<h1
+		id="titulo-terminos"
+		tabindex="-1"
+		autofocus
+		class="bg-brand-700 px-4 py-3.5 text-lg font-medium text-white outline-none sm:px-6 dark:bg-brand-900"
+	>
+		Antes de entrar a Apuntes
+	</h1>
+
+	<div
+		role="region"
+		aria-label="Aviso y términos y condiciones"
+		tabindex="0"
+		class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 sm:px-6 dark:focus-visible:outline-brand-300"
+	>
+		<AvisoNoOficial />
+		<h2 class="mt-6 mb-3 font-display text-2xl">Términos y condiciones</h2>
+		<TextoTerminos titulo="h3" />
+	</div>
+
+	<form autocomplete="off" class="border-t border-neutral-200 px-4 py-3 sm:px-6 dark:border-neutral-700">
+		<p id="aviso-rechazo" role="alert" class="font-medium text-anio-5 dark:text-red-300"></p>
+		<label class="flex min-h-11 cursor-pointer items-center gap-3">
+			<input type="checkbox" required class="size-5 shrink-0 accent-brand-700" />
+			Leí y acepto los términos y condiciones.
+		</label>
+		<div class="mt-2 flex flex-col gap-2 sm:flex-row-reverse">
+			<button
+				type="submit"
+				class="min-h-11 cursor-pointer rounded-md bg-brand-700 px-5 font-medium text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300"
+			>
+				Aceptar y entrar
+			</button>
+			<button
+				id="rechazar-terminos"
+				type="button"
+				class="min-h-11 cursor-pointer rounded-md border border-neutral-300 px-5 font-medium transition hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-neutral-600 dark:hover:bg-neutral-800 dark:focus-visible:outline-brand-300"
+			>
+				No acepto
+			</button>
+		</div>
+	</form>
+</dialog>
+
+<script>
+	const raiz = document.documentElement;
+	const modal = document.querySelector<HTMLDialogElement>('#modal-terminos')!;
+	const rechazo = document.querySelector<HTMLElement>('#aviso-rechazo')!;
+	const pendiente = () => raiz.classList.contains('sin-aceptar');
+
+	if (pendiente()) modal.showModal();
+
+	// Escape no alcanza para saltearlo: si se cierra sin aceptar, se vuelve a abrir.
+	modal.addEventListener('cancel', (evento) => evento.preventDefault());
+	modal.addEventListener('close', () => {
+		if (pendiente()) modal.showModal();
+	});
+
+	modal.querySelector('form')!.addEventListener('submit', (evento) => {
+		evento.preventDefault();
+		try {
+			localStorage.setItem('terminos', modal.dataset.version!);
+		} catch {
+			// Si el navegador bloquea el almacenamiento, se vuelve a pedir en la próxima página.
+		}
+		raiz.classList.remove('sin-aceptar');
+		modal.close();
+	});
+
+	document.querySelector('#rechazar-terminos')!.addEventListener('click', () => {
+		rechazo.textContent = 'Si no aceptás los términos, no podés ver el sitio. Podés cerrar esta pestaña.';
+	});
+</script>

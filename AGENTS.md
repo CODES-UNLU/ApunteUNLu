@@ -1,9 +1,10 @@
 ## Proyecto
 
-ApunteUNLu es una web para subir y compartir **apuntes**, **parciales viejos** y **finales** de la Licenciatura en Sistemas de la UNLu (Universidad Nacional de Luján).
+**Apuntes** es una web para subir y compartir **apuntes**, **parciales viejos** y **finales** de cualquier carrera de la UNLu (Universidad Nacional de Luján).
 
 - Lo desarrolla el **CODES** (Centro Organizado de Estudiantes de Sistemas · UNLu).
-- De momento solo cubre la **Licenciatura en Sistemas**; el material se organiza por materia.
+- El material se organiza por **carrera** y materia. Cada carrera la administra su **centro de estudiantes**, que elige si participa: sin centro a cargo, la carrera figura en el listado pero no se abre.
+- Hoy la única abierta es la **Licenciatura en Sistemas**, a cargo del CODES. El listado está en `apps/web/src/data/carreras.ts`; no agregar centros ni materias sin confirmación.
 - La interfaz y los textos visibles para el usuario van en **español**.
 
 Es un monorepo:
@@ -17,6 +18,26 @@ Más detalles en `README.md`.
 ## Reglas para agentes
 
 Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en este repositorio.
+
+### Diseño: Mobile First (ULTRA IMPORTANTE)
+
+- **Toda la interfaz se diseña y se programa primero para celular** y después se escala a tablet y computadora. Nunca al revés.
+- Los estilos sin prefijo son los del celular. Los prefijos `sm:`, `md:`, `lg:` y `xl:` solo **agregan o ajustan** para pantallas más grandes. No usar `max-sm:`, `max-md:` ni similares para "arreglar" el celular después.
+- Ninguna función puede existir solo en escritorio ni depender de `hover`.
+- Los controles táctiles miden al menos 44 px de alto (`min-h-11`) y los campos de formulario usan texto de 16 px o más, para que iOS no haga zoom.
+- Antes de dar por terminado un cambio visual, revisarlo **primero a 360 px de ancho**, sin desplazamiento horizontal, y después en tablet y escritorio.
+- La referencia visual son las Aulas Virtuales de la UNLu (`platdig.unlu.edu.ar`), también en su versión para celular.
+
+### Nombre e identidad: no es un sitio oficial
+
+- El sitio se llama **Apuntes**. No mencionar a la UNLu en el nombre, el logo, los títulos (`<title>`, `h1`) ni la barra superior. `ApunteUNLu` queda solo como nombre técnico del repositorio y de los paquetes.
+- Todas las páginas tienen que mostrar que **no es un sitio oficial de la UNLu** (`AvisoNoOficial.astro`, incluido en el pie). No quitarlo ni achicarlo.
+- En la primera visita, un modal muestra ese aviso y los términos, y bloquea el sitio hasta que se aceptan. Toda página nueva usa `Layout.astro`, que ya lo incluye; solo `/terminos` queda exenta.
+- El texto de los términos está en `TextoTerminos.astro`. Si cambia, actualizar la versión en `apps/web/src/data/terminos.ts` para volver a pedir la aceptación. Si se agregan cuentas, subida de archivos, analíticas u otros servicios que usen datos, hay que actualizar los términos en el mismo cambio.
+- Donde se suba material tiene que verse `AvisoDatosPersonales.astro`, **antes** del formulario: no se aceptan datos personales ni nada que identifique a alguien.
+- El sitio promete borrar los datos ocultos (metadatos) de los archivos. La subida de archivos **no se puede habilitar sin eso**: el servidor los elimina (autor, ubicación, etc.) antes de publicar, y si falla, el archivo no se publica.
+- No usar el escudo, el logo ni imágenes de la UNLu.
+- El centro de estudiantes se escribe **CODES**, nunca `CODES++`.
 
 ### Gestor de paquetes y runtime: Bun
 

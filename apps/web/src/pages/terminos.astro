@@ -1,0 +1,14 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import TextoTerminos from '../components/TextoTerminos.astro';
+import TituloPagina from '../components/TituloPagina.astro';
+---
+
+<!-- Se puede leer sin haber aceptado: por eso no pide la aceptación -->
+<Layout title="Términos y condiciones · Apuntes" ubicacion="Términos y condiciones" pedirTerminos={false}>
+	<Tarjeta>
+		<TituloPagina>Términos y condiciones</TituloPagina>
+		<div class="mt-4"><TextoTerminos /></div>
+	</Tarjeta>
+</Layout>

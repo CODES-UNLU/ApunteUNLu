@@ -1,0 +1,91 @@
+---
+// Buscador, filtros y tarjetas de las materias de una carrera.
+import Buscador from './Buscador.astro';
+import TarjetaAula from './TarjetaAula.astro';
+import type { Carrera } from '../data/carreras';
+import { PLAN_VIGENTE, fondoAnio, type MateriaDePlan } from '../data/materias';
+
+interface Props {
+	carrera: Carrera;
+	materias: MateriaDePlan[];
+}
+
+const { carrera, materias } = Astro.props;
+const planes = [...new Set(materias.map((materia) => materia.plan))];
+const anios = [...new Set(materias.map((materia) => materia.anio))].sort((a, b) => a - b);
+
+const campo =
+	'flex h-11 w-full items-stretch overflow-hidden rounded-md border border-neutral-300 bg-white focus-within:outline-2 focus-within:outline-brand-600 dark:border-neutral-700 dark:bg-noche-superficie dark:focus-within:outline-brand-300 sm:w-auto';
+const etiqueta =
+	'flex items-center bg-brand-50 px-3 text-sm font-medium text-neutral-600 dark:bg-brand-950 dark:text-neutral-300';
+const selector = 'min-w-0 flex-1 bg-white px-3 outline-none dark:bg-noche-superficie';
+---
+
+<form id="filtros" class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap" role="search">
+	<Buscador etiqueta="Buscar materia por nombre o código" />
+	<label class={campo}>
+		<span class={etiqueta}>Plan:</span>
+		<select name="plan" class={selector}>
+			{planes.map((plan) => <option value={plan}>{plan === PLAN_VIGENTE ? `${plan} (vigente)` : plan}</option>)}
+		</select>
+	</label>
+	<label class={campo}>
+		<span class={etiqueta}>Año:</span>
+		<select name="anio" class={selector}>
+			<option value="">Todos</option>
+			{anios.map((anio) => <option value={anio}>{anio}.º</option>)}
+		</select>
+	</label>
+</form>
+
+<p id="cantidad" class="mt-4 text-sm text-neutral-600 dark:text-neutral-400" aria-live="polite"></p>
+
+<ul id="materias" class="mt-3 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+	{
+		materias.map((materia) => (
+			<TarjetaAula
+				href={`/carreras/${carrera.id}/${materia.codigo}`}
+				titulo={materia.mostrarCodigo ? `${materia.nombre} (${materia.codigo})` : materia.nombre}
+				detalle={`${materia.anio}.º año · ${materia.cuatrimestre}.º cuatrimestre`}
+				fondo={fondoAnio[materia.anio]}
+				data-plan={materia.plan}
+				data-anio={materia.anio}
+				hidden={materia.plan !== PLAN_VIGENTE}
+			/>
+		))
+	}
+</ul>
+
+<script>
+	import { coincide } from '../scripts/busqueda';
+
+	const formulario = document.querySelector<HTMLFormElement>('#filtros')!;
+	const cantidad = document.querySelector<HTMLElement>('#cantidad')!;
+	const tarjetas = [...document.querySelectorAll<HTMLElement>('#materias > li')];
+
+	function filtrar() {
+		const datos = new FormData(formulario);
+		const texto = String(datos.get('texto'));
+		const anio = datos.get('anio');
+		let visibles = 0;
+
+		for (const tarjeta of tarjetas) {
+			const visible =
+				tarjeta.dataset.plan === datos.get('plan') &&
+				(!anio || tarjeta.dataset.anio === anio) &&
+				coincide(tarjeta.querySelector('h2')!.textContent, texto);
+			tarjeta.hidden = !visible;
+			if (visible) visibles++;
+		}
+
+		cantidad.textContent =
+			visibles === 0
+				? 'No encontramos materias con esos filtros. Probá con otro nombre, plan o año.'
+				: `${visibles} ${visibles === 1 ? 'materia' : 'materias'}`;
+	}
+
+	formulario.addEventListener('input', filtrar);
+	formulario.addEventListener('submit', (evento) => evento.preventDefault());
+	// Al volver atrás, el navegador puede restaurar los filtros recién en este evento.
+	window.addEventListener('pageshow', filtrar);
+</script>

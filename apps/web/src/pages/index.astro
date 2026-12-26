@@ -1,35 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import AvisoNoOficial from '../components/AvisoNoOficial.astro';
 import Boton from '../components/Boton.astro';
-
-// Cada tipo de material tiene su color y su hoja de la ilustración del hero: el color distingue cada tipo.
-// Las clases dark: mantienen el color legible sobre fondo oscuro.
-const tipos = [
-	{
-		titulo: 'Apuntes',
-		descripcion: 'Resúmenes y notas de clase para repasar cada tema a tu ritmo.',
-		punto: 'bg-brand-500 dark:bg-brand-400',
-		hoja: 'top-0 left-4 -rotate-6',
-	},
-	{
-		titulo: 'Parciales',
-		descripcion: 'Exámenes anteriores, resueltos o tomados, para practicar antes de la fecha.',
-		punto: 'bg-accent-500 dark:bg-accent-400',
-		hoja: 'top-12 left-16 rotate-3',
-	},
-	{
-		titulo: 'Finales',
-		descripcion: 'Material para preparar la mesa de examen final de cada materia.',
-		punto: 'bg-neutral-700 dark:bg-neutral-300',
-		hoja: 'top-24 left-6 rotate-1',
-	},
-];
+import Icono from '../components/Icono.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import TituloPagina from '../components/TituloPagina.astro';
+import TituloSeccion from '../components/TituloSeccion.astro';
+import { carrerasAbiertas } from '../data/carreras';
+import { tipos } from '../data/tipos';
 
 // Es una secuencia real de pasos, por eso se numera.
 const pasos = [
 	{
-		titulo: 'Elegí tu materia',
-		descripcion: 'Recorré el material organizado por cada materia de la carrera.',
+		titulo: 'Elegí tu carrera y tu materia',
+		descripcion: 'Cada carrera tiene su material organizado por materia.',
 	},
 	{
 		titulo: 'Encontrá lo que necesitás',
@@ -42,119 +26,69 @@ const pasos = [
 ];
 ---
 
-<Layout title="ApunteUNLu: apuntes y finales de Sistemas">
-	<!-- Hero: titular en serif y, en pantallas grandes, hojas apiladas como ilustración -->
-	<section class="border-b border-brand-100 bg-brand-50 dark:border-brand-900 dark:bg-brand-950">
-		<div
-			class="mx-auto max-w-6xl px-4 pt-14 pb-20 sm:px-6 sm:pt-24 sm:pb-28 lg:grid lg:grid-cols-2 lg:items-center lg:gap-16 lg:px-8 lg:pt-32 lg:pb-32"
-		>
-			<div>
-				<h1
-					class="max-w-3xl font-display text-5xl leading-[1.05] font-semibold tracking-tight text-balance text-brand-950 sm:text-6xl lg:text-7xl dark:text-brand-50"
-				>
-					Apuntes, parciales y finales de Sistemas.
-				</h1>
-
-				<p class="mt-6 max-w-xl text-lg leading-relaxed text-neutral-700 dark:text-neutral-300">
-					El material que comparten los estudiantes de la Licenciatura en Sistemas de la UNLu, ordenado por materia.
-				</p>
-
-				<div class="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-8">
-					<Boton href="/material">Ver el material</Boton>
-					<a
-						href="#como-funciona"
-						class="rounded font-medium text-brand-800 underline underline-offset-4 transition hover:text-brand-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-brand-200 dark:hover:text-white dark:focus-visible:outline-brand-300"
-					>
-						Cómo funciona
-					</a>
-				</div>
+<Layout title="Apuntes · Parciales y finales por carrera" ubicacion="Inicio">
+	<div class="grid gap-6">
+		<Tarjeta>
+			<TituloPagina>Apuntes, parciales y finales de tu carrera</TituloPagina>
+			<p class="mt-4 max-w-prose text-lg leading-relaxed">
+				El material que comparten los estudiantes de la UNLu, ordenado por carrera y materia. Cada carrera la administra su
+				centro de estudiantes.
+			</p>
+			<div class="mt-5 max-w-prose"><AvisoNoOficial /></div>
+			<div class="mt-6 flex flex-col gap-3 sm:flex-row">
+				<Boton href="/carreras">Ver las carreras</Boton>
+				<Boton href="/subir" variante="borde">Subir material</Boton>
 			</div>
+		</Tarjeta>
 
-			<div aria-hidden="true" class="relative mx-auto mt-20 hidden h-96 w-80 lg:mt-0 lg:block">
+		<Tarjeta id="centros">
+			<TituloSeccion>¿Sos de un centro de estudiantes?</TituloSeccion>
+			<p class="mt-4 max-w-prose leading-relaxed">
+				Por ahora está abierta {carrerasAbiertas.map((carrera) => `${carrera.corto}, a cargo del ${carrera.centro}`).join('; ')}.
+				Las demás carreras se abren cuando su centro de estudiantes decide participar y administrar los apuntes.
+			</p>
+			<div class="mt-5"><Boton href="/centros" variante="borde">Sumar a mi centro</Boton></div>
+		</Tarjeta>
+
+		<Tarjeta id="material">
+			<TituloSeccion>Tres tipos de material</TituloSeccion>
+			<ul class="mt-5 grid gap-6 md:grid-cols-3">
 				{
 					tipos.map((tipo) => (
-						<div
-							class={`absolute w-64 rounded-2xl bg-white p-6 shadow-xl ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-800 ${tipo.hoja}`}
-						>
-							<p class="flex items-center gap-2.5 font-semibold text-brand-900 dark:text-brand-100">
-								<span class={`size-2.5 rounded-full ${tipo.punto}`}></span>
-								{tipo.titulo}
-							</p>
-							<div class="mt-6 space-y-3">
-								<span class="block h-2.5 w-full rounded-full bg-neutral-200 dark:bg-neutral-700"></span>
-								<span class="block h-2.5 w-5/6 rounded-full bg-neutral-200 dark:bg-neutral-700"></span>
-								<span class="block h-2.5 w-2/3 rounded-full bg-neutral-200 dark:bg-neutral-700"></span>
+						<li class="flex gap-4">
+							<span class="grid size-12 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+								<Icono nombre={tipo.icono} />
+							</span>
+							<div>
+								<h3 class="font-bold">{tipo.titulo}</h3>
+								<p class="mt-1 leading-relaxed text-neutral-600 dark:text-neutral-400">{tipo.descripcion}</p>
 							</div>
-						</div>
+						</li>
 					))
 				}
-			</div>
-		</div>
-	</section>
+			</ul>
+		</Tarjeta>
 
-	<!-- Tipos de material: lista con un punto de color por tipo, porque son tres ítems del mismo nivel -->
-	<section id="material" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
-		<h2 class="font-display text-3xl font-semibold tracking-tight text-brand-950 sm:text-4xl dark:text-brand-50">
-			Tres tipos de material
-		</h2>
-
-		<dl
-			class="mt-8 divide-y divide-neutral-200 border-y border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800"
-		>
-			{
-				tipos.map((tipo) => (
-					<div class="grid gap-2 py-7 sm:grid-cols-[14rem_1fr] sm:gap-10 sm:py-8">
-						<dt class="flex items-center gap-3 font-display text-2xl font-semibold text-brand-950 dark:text-brand-50">
-							<span class={`size-2.5 shrink-0 rounded-full ${tipo.punto}`} aria-hidden="true"></span>
-							{tipo.titulo}
-						</dt>
-						<dd class="max-w-prose text-lg leading-relaxed text-neutral-700 dark:text-neutral-300">{tipo.descripcion}</dd>
-					</div>
-				))
-			}
-		</dl>
-	</section>
-
-	<!-- Cómo funciona -->
-	<section id="como-funciona" class="scroll-mt-20 bg-white dark:bg-neutral-900">
-		<div class="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
-			<h2 class="font-display text-3xl font-semibold tracking-tight text-brand-950 sm:text-4xl dark:text-brand-50">
-				Cómo funciona
-			</h2>
-
-			<ol class="mt-8 grid gap-8 md:grid-cols-3 md:gap-10">
+		<Tarjeta id="como-funciona">
+			<TituloSeccion>Cómo funciona</TituloSeccion>
+			<ol class="mt-5 grid gap-6 md:grid-cols-3">
 				{
 					pasos.map((paso, indice) => (
-						<li class="flex flex-col gap-2 border-t-2 border-accent-200 pt-6 dark:border-accent-800">
+						<li class="flex gap-4">
 							<span
-								class="font-display text-3xl font-semibold text-accent-700 dark:text-accent-300"
+								class="grid size-10 shrink-0 place-items-center rounded-full border-2 border-brand-700 font-bold text-brand-700 dark:border-brand-400 dark:text-brand-300"
 								aria-hidden="true"
 							>
 								{indice + 1}
 							</span>
-							<h3 class="text-lg font-semibold text-brand-950 dark:text-brand-50">{paso.titulo}</h3>
-							<p class="leading-relaxed text-neutral-700 dark:text-neutral-300">{paso.descripcion}</p>
+							<div>
+								<h3 class="font-bold">{paso.titulo}</h3>
+								<p class="mt-1 leading-relaxed text-neutral-600 dark:text-neutral-400">{paso.descripcion}</p>
+							</div>
 						</li>
 					))
 				}
 			</ol>
-		</div>
-	</section>
-
-	<!-- Cierre: verde oscuro de marca para pedir el aporte -->
-	<section id="contribuir" class="scroll-mt-20 bg-brand-900 text-white">
-		<div
-			class="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-20 sm:px-6 sm:py-24 md:flex-row md:items-end md:justify-between lg:px-8"
-		>
-			<div class="max-w-2xl">
-				<h2 class="font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-					¿Tenés apuntes o parciales? Compartilos.
-				</h2>
-				<p class="mt-4 text-lg leading-relaxed text-brand-100">
-					Cada aporte les sirve a quienes cursan la misma materia.
-				</p>
-			</div>
-			<Boton href="/subir" variante="claro">Subir material</Boton>
-		</div>
-	</section>
+		</Tarjeta>
+	</div>
 </Layout>

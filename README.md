@@ -1,13 +1,16 @@
-# ApunteUNLu
+# Apuntes
 
-Plataforma para subir y compartir **apuntes**, **parciales viejos** y **finales** de la Licenciatura en Sistemas de la Universidad Nacional de Luján (UNLu).
+> **Este proyecto no es oficial de la UNLu.** Es independiente y lo hacen estudiantes. La Universidad Nacional de Luján no lo administra ni revisa su contenido.
+
+Plataforma para subir y compartir **apuntes**, **parciales viejos** y **finales** de las carreras de la Universidad Nacional de Luján (UNLu).
 
 Proyecto desarrollado por el **CODES** (Centro Organizado de Estudiantes de Sistemas · UNLu).
 
 ## 📌 Alcance
 
-- De momento solo cubre la **Licenciatura en Sistemas**.
-- El material se organiza por materia.
+- Abarca todas las carreras de pregrado y grado. El material se organiza por carrera y materia.
+- Cada carrera la administra su centro de estudiantes, que elige si participa. Hoy está abierta la **Licenciatura en Sistemas**, a cargo del CODES.
+- Por ahora es solo la interfaz: todavía no se puede subir ni descargar material.
 - Tipos de material: apuntes, parciales resueltos o tomados y finales.
 
 ## 🛠️ Tecnologías
@@ -16,7 +19,7 @@ Proyecto desarrollado por el **CODES** (Centro Organizado de Estudiantes de Sist
 | :--- | :--- | :--- |
 | [Astro](https://astro.build) 7 | Framework del sitio. Genera páginas estáticas en `apps/web/dist/`. | `apps/web/src/pages/`, `apps/web/src/layouts/` |
 | [Tailwind CSS](https://tailwindcss.com) 4 (vía `@tailwindcss/vite`) | Estilos con clases utilitarias. La paleta y las fuentes se definen como tokens en `@theme`. | `apps/web/src/styles/global.css` |
-| [Literata](https://fonts.google.com/specimen/Literata) y [Public Sans](https://fonts.google.com/specimen/Public+Sans) | Tipografía de títulos (serif) y de texto (sans), desde Google Fonts. | `apps/web/src/layouts/Layout.astro` |
+| [Roboto](https://fonts.google.com/specimen/Roboto) y [Roboto Condensed](https://fonts.google.com/specimen/Roboto+Condensed) | Tipografía de texto y de títulos, desde Google Fonts. | `apps/web/src/layouts/Layout.astro` |
 | [ASP.NET Core](https://learn.microsoft.com/aspnet/core) (.NET 10 LTS) | API / backend, en C#. | `apps/api/` |
 | [Bun](https://bun.sh) | Gestor de paquetes y runtime. El lockfile es `bun.lock`. | `bun.lock` |
 
@@ -66,6 +69,8 @@ Para que no se desincronicen:
 
 Las reglas principales son:
 
+- El sitio se llama **Apuntes** y siempre aclara que no es oficial de la UNLu.
+- Diseñar y programar la interfaz **Mobile First**: primero celular, después pantallas más grandes.
 - Usar siempre **Bun**. Nunca `pnpm`, `npm`, `npx`, `yarn` ni `node`.
 - Preferir versiones **LTS** de las herramientas.
 - Los commits siguen **Conventional Commits en español**, por ejemplo `feat(inicio): agregar la página de inicio`.
@@ -79,8 +84,8 @@ Las reglas principales son:
 │   ├── web/                # Sitio en Astro
 │   │   ├── public/         # Archivos estáticos (favicon)
 │   │   ├── src/
-│   │   │   ├── components/ # Piezas reutilizables: Header, Footer, Boton
-│   │   │   ├── data/       # Planes, materias y equivalencias
+│   │   │   ├── components/ # Piezas reutilizables: Header, Navegacion, Tarjeta, Boton, etc.
+│   │   │   ├── data/       # Carreras, planes, materias, equivalencias y tipos de material
 │   │   │   ├── layouts/    # Layout.astro: estructura común de las páginas
 │   │   │   ├── pages/      # Rutas: cada archivo es una página
 │   │   │   └── styles/     # global.css: fuentes y paleta de colores
@@ -108,9 +113,9 @@ Las reglas principales son:
 
 ## 🙌 Créditos
 
-- **[Berna](https://github.com/Bernard2806)**: constructor de ApunteUNLu. Impulsó una alternativa mejorada y actualizada para compartir apuntes y finales de la Licenciatura en Sistemas.
+- **[Berna](https://github.com/Bernard2806)**: constructor de Apuntes. Impulsó una alternativa mejorada y actualizada para compartir apuntes y finales de la Licenciatura en Sistemas.
 - **[Pri](https://github.com/PrisRedondo29)**: por el enorme trabajo de pensar y revisar todas las equivalencias entre los planes 17.13 y 17.14.
-- **CODES** (Centro Organizado de Estudiantes de Sistemas · UNLu): desarrollo y mantenimiento de ApunteUNLu.
+- **CODES** (Centro Organizado de Estudiantes de Sistemas · UNLu): desarrollo y mantenimiento de Apuntes.
 
 Los planes y equivalencias están documentados en [`docs/planes-y-equivalencias.md`](docs/planes-y-equivalencias.md).
 

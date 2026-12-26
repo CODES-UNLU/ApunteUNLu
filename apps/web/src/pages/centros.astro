@@ -1,0 +1,56 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Boton from '../components/Boton.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import TituloPagina from '../components/TituloPagina.astro';
+import TituloSeccion from '../components/TituloSeccion.astro';
+import { carrerasAbiertas } from '../data/carreras';
+import { MAIL_CONTACTO } from '../data/terminos';
+
+const tareas = [
+	'Revisa cada aporte antes de publicarlo.',
+	'Rechaza o censura el material que tenga datos personales.',
+	'Responde los pedidos para quitar material.',
+	'Mantiene al día las materias y los planes de su carrera.',
+];
+
+const correo = `mailto:${MAIL_CONTACTO}?subject=${encodeURIComponent('Sumar a mi centro de estudiantes')}`;
+---
+
+<Layout title="Centros de estudiantes · Apuntes" ubicacion="Centros de estudiantes">
+	<div class="grid gap-6">
+		<Tarjeta>
+			<TituloPagina>Centros de estudiantes</TituloPagina>
+			<p class="mt-4 max-w-prose text-lg leading-relaxed">
+				Cada carrera la administra su propio centro de estudiantes. Participar es optativo: la carrera se abre cuando el centro
+				decide sumarse.
+			</p>
+			<div class="mt-6"><Boton href={correo}>Escribir para sumarse</Boton></div>
+			<p class="mt-3 text-neutral-600 dark:text-neutral-400">
+				O escribí a <span class="font-medium break-words">{MAIL_CONTACTO}</span> e indicá el centro y la carrera.
+			</p>
+		</Tarjeta>
+
+		<Tarjeta>
+			<TituloSeccion>Qué hace el centro</TituloSeccion>
+			<ul class="mt-4 max-w-prose list-disc space-y-2 pl-5 leading-relaxed">
+				{tareas.map((tarea) => <li>{tarea}</li>)}
+			</ul>
+			<p class="mt-4 max-w-prose leading-relaxed">El CODES desarrolla y mantiene el sitio.</p>
+		</Tarjeta>
+
+		<Tarjeta>
+			<TituloSeccion>Centros que participan</TituloSeccion>
+			<dl class="mt-2 divide-y divide-neutral-200 dark:divide-white/10">
+				{
+					carrerasAbiertas.map((carrera) => (
+						<div class="py-3">
+							<dt class="font-bold">{carrera.centro}</dt>
+							<dd class="text-neutral-600 dark:text-neutral-400">{carrera.nombre}</dd>
+						</div>
+					))
+				}
+			</dl>
+		</Tarjeta>
+	</div>
+</Layout>

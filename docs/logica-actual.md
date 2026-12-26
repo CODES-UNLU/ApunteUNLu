@@ -21,6 +21,9 @@ Qué hacía ApunteUNLu y con qué reglas antes de quitar Supabase para pasar a o
 
 ## Reglas del producto
 
+> [!NOTE]
+> Cambio posterior a este documento (25/12/2026): el sitio abarca **todas las carreras** y cada una la administra su centro de estudiantes, si elige participar. El reemplazo necesita que el rol de administrador sea **por carrera**, no global.
+
 Son independientes de la tecnología.
 
 ### Acceso
@@ -39,7 +42,9 @@ Son independientes de la tecnología.
 
 1. El estudiante elige el tipo (apunte o resumen, parcial, final) y la materia.
 2. Un administrador lo revisa. **Nada se publica directamente.**
-3. Una vez aprobado, aparece en el material de la materia.
+3. Si tiene datos personales o algo que identifique a alguien, se rechaza o pasa a censura antes de publicarse.
+4. El servidor borra los datos ocultos del archivo (autor de un PDF o Word, ubicación de una foto). Si no puede, no se publica.
+5. Una vez aprobado, aparece en el material de la materia.
 
 ### Antigüedad del material
 
@@ -132,4 +137,5 @@ Los secretos `PUBLIC_SUPABASE_*` de GitHub también se eliminaron. Fuera del rep
 - Roles, con control del lado del servidor.
 - Dónde vive el catálogo: en una base o directamente en los JSON.
 - Material: tipo, materia, autor, fecha, estado de revisión y categoría de antigüedad.
+- Borrado de metadatos de cada archivo antes de publicarlo: el sitio se lo promete a quien sube.
 - Almacenamiento de archivos, sin acceso público a lo que todavía no se aprobó.

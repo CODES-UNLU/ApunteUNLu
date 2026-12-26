@@ -1,0 +1,28 @@
+---
+import Icono from './Icono.astro';
+
+interface Props {
+	etiqueta: string;
+	class?: string;
+}
+
+const { etiqueta, class: clase } = Astro.props;
+---
+
+<div
+	class:list={[
+		'flex h-11 w-full items-stretch overflow-hidden rounded-md border border-neutral-300 bg-white focus-within:outline-2 focus-within:outline-brand-600 sm:w-72 dark:border-neutral-700 dark:bg-noche-superficie dark:focus-within:outline-brand-300',
+		clase,
+	]}
+>
+	<input
+		type="search"
+		name="texto"
+		placeholder="Buscar"
+		aria-label={etiqueta}
+		class="min-w-0 flex-1 px-3 outline-none placeholder:text-neutral-500 dark:placeholder:text-neutral-400"
+	/>
+	<span class="grid w-11 place-items-center bg-brand-700 text-white">
+		<Icono nombre="buscar" class="size-5" />
+	</span>
+</div>

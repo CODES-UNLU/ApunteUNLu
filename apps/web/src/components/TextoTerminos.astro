@@ -1,0 +1,109 @@
+---
+// Texto único de los términos: lo usan el modal y la página /terminos.
+import AvisoDatosPersonales from './AvisoDatosPersonales.astro';
+import { FECHA_TERMINOS, MAIL_CONTACTO } from '../data/terminos';
+
+interface Props {
+	/** Nivel de los títulos, según dónde se muestre el texto. */
+	titulo?: 'h2' | 'h3';
+}
+
+const { titulo: Titulo = 'h2' } = Astro.props;
+// El aviso destacado va dentro de una sección, un nivel más abajo.
+const subtitulo = Titulo === 'h2' ? 'h3' : 'h4';
+
+const secciones = [
+	{
+		titulo: 'Qué es este sitio',
+		parrafos: [
+			'Apuntes es un proyecto independiente y gratuito del CODES, un centro de estudiantes. Sirve para compartir apuntes, parciales y finales entre estudiantes de distintas carreras.',
+			'Cada carrera la administra el centro de estudiantes que decidió participar. Ese centro revisa, publica y quita el material de su carrera. Una carrera sin centro a cargo no publica material.',
+			'No es un sitio oficial de la Universidad Nacional de Luján (UNLu). La Universidad no lo administra, no lo avala y no revisa su contenido.',
+		],
+	},
+	{
+		titulo: 'El material puede tener errores',
+		parrafos: [
+			'El material lo aportan estudiantes. Puede estar incompleto, desactualizado o mal resuelto, aunque el centro de estudiantes lo haya revisado antes de publicarlo.',
+			'Es un complemento para estudiar. No reemplaza las clases, la bibliografía ni lo que indique cada cátedra. Para programas, fechas, correlativas y trámites, consultá siempre los canales oficiales.',
+		],
+	},
+	{
+		titulo: 'Tu responsabilidad al usarlo',
+		parrafos: [
+			'Usás el sitio y el material por tu cuenta. Verificá la información antes de confiar en ella.',
+			'No uses el material para copiarte en un examen, presentar como propio el trabajo de otra persona ni incumplir las reglas de tu cátedra.',
+		],
+	},
+	{
+		titulo: 'Si subís material',
+		parrafos: [
+			'Solo podés subir material propio o que tengas derecho a compartir. Al subirlo, nos autorizás a publicarlo en este sitio de forma gratuita. Seguís siendo su autor.',
+			'No subas exámenes que todavía no se tomaron, archivos dañinos ni contenido ilegal u ofensivo. Sos responsable de lo que subís.',
+			'Nos reservamos el derecho de rechazar, editar o quitar cualquier material, sin aviso previo.',
+		],
+	},
+	{
+		titulo: 'Datos personales en el material',
+		// Se muestra antes del texto, con AvisoDatosPersonales.
+		destacado: true,
+		parrafos: [
+			'Eliminar esos datos antes de subir el archivo es tu obligación. Nuestra revisión es una ayuda: se nos puede pasar algo y no garantizamos que el material publicado sea anónimo.',
+			'Nos reservamos el derecho de rechazar el material que tenga datos personales o de censurarlos antes de publicarlo. No nos comprometemos a hacerlo ni a cumplir un plazo.',
+			'En la medida en que la ley lo permita, ni el CODES ni los centros de estudiantes participantes responden por los conflictos con docentes, estudiantes u otras personas que surjan de lo que subiste, ni por sus consecuencias académicas.',
+		],
+	},
+	{
+		titulo: 'Pedidos para quitar material',
+		parrafos: [
+			`Si un material es tuyo y se publicó sin permiso, o muestra tus datos personales, escribinos a ${MAIL_CONTACTO} e indicá cuál es y el motivo. Lo vamos a revisar y, si corresponde, lo quitamos.`,
+		],
+	},
+	{
+		titulo: 'Límites de nuestra responsabilidad',
+		parrafos: [
+			'El sitio se ofrece tal como está, sin garantías. Puede fallar, cambiar o dejar de funcionar en cualquier momento.',
+			'En la medida en que la ley lo permita, el CODES, los centros de estudiantes participantes y quienes colaboran con el proyecto no responden por los daños que surjan de usar el sitio o el material, como desaprobar un examen, perder información o no poder acceder. Esto no limita los derechos que la ley te reconoce.',
+			'Los enlaces a otros sitios son una referencia: no controlamos su contenido.',
+		],
+	},
+	{
+		titulo: 'Qué guardamos',
+		parrafos: [
+			'Hoy no hay cuentas de usuario. En tu navegador se guardan dos datos: que aceptaste estos términos y si elegiste el modo oscuro. No los recibimos.',
+			'Las tipografías se cargan desde Google Fonts, así que Google recibe datos técnicos de tu conexión, como la dirección IP.',
+		],
+	},
+	{
+		titulo: 'Cambios y ley aplicable',
+		parrafos: [
+			'Si cambiamos estos términos, te vamos a pedir que los aceptes de nuevo. Se rigen por las leyes de la República Argentina.',
+		],
+	},
+];
+---
+
+<div class="space-y-6 leading-relaxed">
+	<p class="text-neutral-600 dark:text-neutral-400">Última actualización: {FECHA_TERMINOS}.</p>
+	{
+		secciones.map((seccion, indice) => (
+			<section>
+				<Titulo class="text-lg font-bold">{indice + 1}. {seccion.titulo}</Titulo>
+				{'destacado' in seccion && (
+					<div class="mt-3">
+						<AvisoDatosPersonales titulo={subtitulo} />
+					</div>
+				)}
+				{seccion.parrafos.map((parrafo) => (
+					<p class="mt-2 max-w-prose">{parrafo}</p>
+				))}
+			</section>
+		))
+	}
+	<p>
+		Contacto:{' '}
+		<a
+			href={`mailto:${MAIL_CONTACTO}`}
+			class="font-medium text-brand-700 underline underline-offset-4 dark:text-brand-300">{MAIL_CONTACTO}</a>
+	</p>
+</div>
