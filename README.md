@@ -26,6 +26,10 @@ El código tiene [Licencia MIT](LICENSE): podés hacer un fork y adaptarlo.
 
 El código es público y cualquiera puede copiarlo, también para hacer un sitio falso que engañe a la gente y le robe datos. **El CODES no se hace responsable por el uso que terceros hagan del código**, sea el original o una versión modificada. Si encontrás una copia que se hace pasar por este sitio, no cargues tus datos y avisanos a `contacto@codesunlu.com.ar`.
 
+### Única dirección
+
+La única dirección de Apuntes es **<https://apuntes.codesunlu.com.ar>**. Cualquier otra es una copia que no administramos.
+
 ## 📌 Alcance
 
 - Abarca todas las carreras de pregrado y grado. El material se organiza por carrera y materia.

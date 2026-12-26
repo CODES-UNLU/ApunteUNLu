@@ -1,7 +1,7 @@
 ---
 // Texto único de los términos: lo usan el modal y la página /terminos.
 import AvisoDatosPersonales from './AvisoDatosPersonales.astro';
-import { FECHA_TERMINOS, MAIL_CONTACTO } from '../data/terminos';
+import { DIRECCION, FECHA_TERMINOS, MAIL_CONTACTO } from '../data/terminos';
 
 interface Props {
 	/** Nivel de los títulos, según dónde se muestre el texto. */
@@ -73,6 +73,7 @@ const secciones = [
 		parrafos: [
 			'El código del sitio es público y tiene Licencia MIT: cualquiera puede copiarlo y modificarlo. La licencia alcanza al código, no al material que suben los estudiantes.',
 			'Quien lo adapte para otra universidad lo hace por su cuenta y tiene que cumplir los requisitos y las leyes que le correspondan. No revisamos ni avalamos esas versiones.',
+			`La única dirección de este sitio es ${DIRECCION}. Si estás en otra, es una copia y no la administramos nosotros.`,
 			`Alguien podría copiar el sitio para engañar a otras personas y robarles datos. En la medida en que la ley lo permita, no respondemos por el uso que terceros hagan del código, original o modificado. Si ves una copia que se hace pasar por este sitio, no cargues tus datos y avisanos a ${MAIL_CONTACTO}.`,
 		],
 	},

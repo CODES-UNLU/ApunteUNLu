@@ -1,10 +1,14 @@
 ---
 import AvisoNoOficial from './AvisoNoOficial.astro';
-import { MAIL_CONTACTO } from '../data/terminos';
+import { DIRECCION, MAIL_CONTACTO } from '../data/terminos';
 ---
 
 <footer class="mt-10 border-t border-neutral-200 py-6 text-sm text-neutral-600 dark:border-white/10 dark:text-neutral-400">
 	<AvisoNoOficial />
+	<p class="mt-4 text-base leading-relaxed">
+		La única dirección de Apuntes es <strong class="break-words text-neutral-900 dark:text-neutral-200">{DIRECCION}</strong>. Si
+		estás en otra, es una copia: no cargues tus datos.
+	</p>
 	<div class="mt-2 flex flex-col sm:mt-4 sm:flex-row sm:justify-between">
 		<a
 			href="/terminos"
