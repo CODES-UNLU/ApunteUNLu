@@ -14,6 +14,9 @@
     "@lucide/astro": "^1.96.0",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.3",
+    "fflate": "0.8.4",
+    "glyphtex-engine": "0.1.7",
+    "reamkit": "1.40.1",
     "tailwindcss": "^4.3.5"
   }
 }
