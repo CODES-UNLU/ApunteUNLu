@@ -1,6 +1,7 @@
 using Api.Data;
 using Api.Models;
 using Api.Services;
+using Api.Services.Almacenamiento;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -69,6 +70,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 builder.Services.AddHostedService<InitData>();
+
+builder.Services.AddSingleton(Almacenes.Crear(builder.Configuration));
+builder.Services.AddSingleton<LimpiadorArchivos>();
+builder.Services.AddSingleton<TareasMaterial>();
+builder.Services.AddHostedService(servicios => servicios.GetRequiredService<TareasMaterial>());
+
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 

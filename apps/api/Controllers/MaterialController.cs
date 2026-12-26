@@ -1,0 +1,450 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using Api.Data;
+using Api.DTOs;
+using Api.Models;
+using Api.Services;
+using Api.Services.Almacenamiento;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Api.Controllers;
+
+/// <summary>
+/// Subida, revisión y lectura del material. Revisan los miembros de los centros a cargo de la carrera y los
+/// administradores generales, que además pueden revertir. El circuito está en <c>docs/subida-de-material.md</c>.
+/// </summary>
+[ApiController]
+[Authorize]
+[Route("api/material")]
+public class MaterialController(
+    AppDbContext dbContext, Almacenes almacenes, LimpiadorArchivos limpiador, TareasMaterial tareas) : ControllerBase
+{
+    /// <summary>Menos que los 30 MB que acepta IIS por defecto en Azure, contando el resto del formulario.</summary>
+    public const int MaximoBytes = 25 * 1024 * 1024;
+    private const int MaximoPedido = MaximoBytes + 1024 * 1024;
+    private const int MaximoFotos = 40;
+    private const int MaximoPendientes = 20;
+    private const int PorPagina = 100;
+
+    private Guid UsuarioId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private bool EsAdministrador => User.IsInRole(Roles.Administrador);
+
+    /// <summary>Material aprobado de una materia y de sus equivalentes, primero el más reciente.</summary>
+    [HttpGet]
+    public async Task<List<MaterialDto>> Listar(
+        [FromQuery] string carreraId, [FromQuery] string codigo, CancellationToken cancellationToken)
+    {
+        var usuarioId = UsuarioId;
+        // Las equivalencias van del plan anterior al nuevo, pero el material sirve en los dos sentidos.
+        var codigos = await dbContext.MateriasPlanes
+            .Where(m => m.CarreraId == carreraId && (m.Codigo == codigo || m.Equivalencias.Contains(codigo)))
+            .Select(m => new { m.Codigo, m.Equivalencias })
+            .ToListAsync(cancellationToken);
+        var servibles = codigos
+            .SelectMany(m => m.Codigo == codigo ? m.Equivalencias.Append(codigo) : [m.Codigo])
+            .Append(codigo)
+            .Distinct()
+            .ToList();
+
+        return await dbContext.Materiales
+            .Where(m => m.Estado == EstadosMaterial.Aprobado
+                && m.CarreraId == carreraId
+                && servibles.Contains(m.MateriaCodigo)
+                && m.Carrera.Activa
+                && m.Carrera.Centros.Any(c => c.Activo))
+            .OrderByDescending(m => m.Anio ?? 0)
+            .ThenByDescending(m => m.DecididoEn)
+            .Select(m => new MaterialDto(m.Id, m.Tipo!, m.Titulo!, m.Anio, m.Paginas, m.Tamano, m.MateriaCodigo,
+                m.EnArchivo && !m.EnPublicados, m.Pedidos.Any(p => p.UsuarioId == usuarioId)))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Sube un PDF, o varias fotos que se unen en uno. Queda pendiente de revisión.</summary>
+    [HttpPost]
+    [RequestSizeLimit(MaximoPedido)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaximoPedido)]
+    public async Task<IActionResult> Subir([FromForm] SubirMaterialDto datos, CancellationToken cancellationToken)
+    {
+        if (!almacenes.Listos)
+            return Problem(
+                "Todavía no se puede subir material. Probá más adelante.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        if (datos.Archivos.Count == 0 || datos.Archivos.Any(a => a.Length == 0))
+            return Invalido("Elegí un archivo que no esté vacío.");
+        if (datos.Archivos.Count > MaximoFotos)
+            return Invalido($"Podés subir hasta {MaximoFotos} fotos juntas.");
+        if (datos.Archivos.Sum(a => a.Length) > MaximoBytes)
+            return Invalido("Los archivos pesan más de 25 MB en total.");
+
+        if (!await dbContext.Carreras.AnyAsync(
+            c => c.Id == datos.CarreraId && c.Activa && c.Centros.Any(x => x.Activo), cancellationToken))
+            return Invalido("Esa carrera no está abierta.");
+        if (!await dbContext.MateriasPlanes.AnyAsync(
+            m => m.CarreraId == datos.CarreraId && m.PlanNumero == datos.PlanNumero && m.Codigo == datos.MateriaCodigo,
+            cancellationToken))
+            return Invalido("Esa materia no está en el plan.");
+
+        if (await dbContext.Materiales.CountAsync(
+            m => m.SubidoPorId == UsuarioId && m.Estado == EstadosMaterial.Pendiente, cancellationToken) >= MaximoPendientes)
+            return Problem(
+                $"Ya tenés {MaximoPendientes} archivos sin revisar. Esperá a que el centro los revise para subir más.",
+                statusCode: StatusCodes.Status409Conflict);
+
+        var archivos = new List<byte[]>();
+        foreach (var archivo in datos.Archivos)
+        {
+            using var memoria = new MemoryStream((int)archivo.Length);
+            await archivo.CopyToAsync(memoria, cancellationToken);
+            archivos.Add(memoria.ToArray());
+        }
+
+        var hashOriginal = CalcularHash(archivos);
+        if (await BuscarDuplicado(hashOriginal, cancellationToken) is { } repetido)
+            return repetido;
+
+        ArchivoLimpio limpio;
+        try
+        {
+            limpio = await limpiador.LimpiarAsync(archivos, cancellationToken);
+        }
+        catch (ArchivoInvalidoException error)
+        {
+            return Invalido(error.Message);
+        }
+
+        var material = new Material
+        {
+            CarreraId = datos.CarreraId,
+            PlanNumero = datos.PlanNumero,
+            MateriaCodigo = datos.MateriaCodigo,
+            HashOriginal = hashOriginal,
+            HashArchivo = CalcularHash([limpio.Contenido]),
+            Paginas = limpio.Paginas,
+            Tamano = limpio.Contenido.Length,
+            SubidoPorId = UsuarioId,
+            EnPendientes = true,
+        };
+        var clave = TareasMaterial.Clave(material.Id);
+        // Desde acá no se cancela: si se corta la conexión, el archivo no puede quedar sin su registro.
+        await almacenes.Pendientes!.GuardarAsync(clave, new MemoryStream(limpio.Contenido), CancellationToken.None);
+        try
+        {
+            dbContext.Materiales.Add(material);
+            await dbContext.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            await almacenes.Pendientes.BorrarAsync(clave, CancellationToken.None);
+            if (error is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } })
+                return Repetido("Ese archivo ya está subido.");
+            throw;
+        }
+        return StatusCode(StatusCodes.Status201Created);
+    }
+
+    /// <summary>Lo que subió el usuario, con su estado.</summary>
+    [HttpGet("mios")]
+    public Task<List<AporteDto>> ListarMios(CancellationToken cancellationToken) =>
+        dbContext.Materiales
+            .Where(m => m.SubidoPorId == UsuarioId)
+            .OrderByDescending(m => m.SubidoEn)
+            .Take(PorPagina)
+            .Select(m => new AporteDto(
+                m.Id,
+                m.Carrera.Corto,
+                dbContext.MateriasPlanes
+                    .Where(x => x.CarreraId == m.CarreraId && x.PlanNumero == m.PlanNumero && x.Codigo == m.MateriaCodigo)
+                    .Select(x => x.Nombre).FirstOrDefault(),
+                m.Estado, m.Titulo, m.MotivoRechazo, m.SubidoEn, m.DecididoEn, m.AvisoVisto))
+            .ToListAsync(cancellationToken);
+
+    /// <summary>Marca como vistos los avisos que se le mostraron al usuario.</summary>
+    [HttpPost("avisos/vistos")]
+    public async Task<IActionResult> MarcarAvisos([FromBody] List<Guid> ids, CancellationToken cancellationToken)
+    {
+        await dbContext.Materiales
+            .Where(m => m.SubidoPorId == UsuarioId && ids.Contains(m.Id))
+            .ExecuteUpdateAsync(m => m.SetProperty(x => x.AvisoVisto, true), cancellationToken);
+        await dbContext.PedidosListos(UsuarioId)
+            .Where(p => ids.Contains(p.MaterialId))
+            .ExecuteDeleteAsync(cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Material de las carreras que revisa el usuario: lo pendiente, primero lo que más espera, o lo ya decidido.
+    /// </summary>
+    [HttpGet("revision")]
+    public async Task<ActionResult<List<MaterialEnRevisionDto>>> ListarRevision(
+        CancellationToken cancellationToken, [FromQuery] bool decididos = false)
+    {
+        var esAdministrador = EsAdministrador;
+        var consulta = dbContext.Materiales.AsQueryable();
+        if (!esAdministrador)
+        {
+            var carreras = await dbContext.CarrerasQueAdministra(UsuarioId).Select(c => c.Id).ToListAsync(cancellationToken);
+            if (carreras.Count == 0)
+                return Forbid();
+            consulta = consulta.Where(m => carreras.Contains(m.CarreraId));
+        }
+
+        consulta = decididos
+            ? consulta.Where(m => m.Estado != EstadosMaterial.Pendiente).OrderByDescending(m => m.DecididoEn)
+            : consulta.Where(m => m.Estado == EstadosMaterial.Pendiente).OrderBy(m => m.SubidoEn);
+
+        var limite = DateTimeOffset.UtcNow - TareasMaterial.PlazoRechazados;
+        return await consulta
+            .Take(PorPagina)
+            .Select(m => new MaterialEnRevisionDto(
+                m.Id, m.CarreraId, m.Carrera.Corto, m.PlanNumero, m.MateriaCodigo,
+                dbContext.MateriasPlanes
+                    .Where(x => x.CarreraId == m.CarreraId && x.PlanNumero == m.PlanNumero && x.Codigo == m.MateriaCodigo)
+                    .Select(x => x.Nombre).FirstOrDefault(),
+                m.Paginas, m.Tamano, m.SubidoEn, m.Estado, m.Tipo, m.Titulo, m.Anio, m.MotivoRechazo, m.DecididoEn,
+                esAdministrador
+                    ? m.Decisiones.OrderByDescending(d => d.Id).Select(d => d.Usuario!.Email).FirstOrDefault()
+                    : null,
+                esAdministrador && ((m.Estado == EstadosMaterial.Aprobado && !m.EnArchivo)
+                    || (m.Estado == EstadosMaterial.Rechazado && m.DecididoEn > limite)),
+                m.EnPendientes || m.EnPublicados || m.EnArchivo))
+            .ToListAsync(cancellationToken);
+    }
+
+    [HttpPost("{id:guid}/aprobar")]
+    public Task<IActionResult> Aprobar(Guid id, AprobarMaterialDto datos, CancellationToken cancellationToken)
+    {
+        if (!TiposMaterial.Todos.Contains(datos.Tipo))
+            return Task.FromResult<IActionResult>(Invalido("El tipo de material no es válido."));
+        if (datos.Anio is { } anio && (anio < 1973 || anio > DateTime.UtcNow.Year))
+            return Task.FromResult<IActionResult>(Invalido("Revisá el año del material."));
+
+        return Decidir(id, EstadosMaterial.Aprobado, null, material =>
+        {
+            material.Tipo = datos.Tipo;
+            material.Titulo = datos.Titulo.Trim();
+            material.Anio = datos.Anio;
+            material.UltimaLectura = DateTimeOffset.UtcNow;
+        }, cancellationToken);
+    }
+
+    [HttpPost("{id:guid}/rechazar")]
+    public Task<IActionResult> Rechazar(Guid id, RechazarMaterialDto datos, CancellationToken cancellationToken) =>
+        Decidir(id, EstadosMaterial.Rechazado, datos.Motivo.Trim(), _ => { }, cancellationToken);
+
+    /// <summary>Vuelve a dejar pendiente un material ya decidido. Si estaba publicado, deja de verse en el momento.</summary>
+    [Authorize(Roles = Roles.Administrador)]
+    [HttpPost("{id:guid}/revertir")]
+    public async Task<IActionResult> Revertir(Guid id, CancellationToken cancellationToken)
+    {
+        var material = await dbContext.Materiales.FindAsync([id], cancellationToken);
+        if (material is null)
+            return NotFound();
+        if (material.Estado == EstadosMaterial.Pendiente)
+            return Repetido("Este material ya está pendiente.");
+        if (material.EnArchivo)
+            return Repetido("Este material está archivado. Para revertirlo, primero volvé a subir su archivo.");
+        if (material.Estado == EstadosMaterial.Rechazado
+            && material.DecididoEn <= DateTimeOffset.UtcNow - TareasMaterial.PlazoRechazados)
+            return Repetido("Pasó el plazo para revertir el rechazo y el archivo se borra.");
+
+        material.Estado = EstadosMaterial.Pendiente;
+        material.DecididoEn = null;
+        material.MotivoRechazo = null;
+        material.AvisoVisto = true;
+        return await GuardarDecision(material, "revertido", null, cancellationToken);
+    }
+
+    /// <summary>Pide que un material archivado se pueda volver a abrir completo.</summary>
+    [HttpPost("{id:guid}/pedir")]
+    public async Task<IActionResult> Pedir(Guid id, CancellationToken cancellationToken)
+    {
+        var material = await dbContext.Materiales.AsNoTracking()
+            .SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
+        if (material is null || !await EstaPublicado(material, cancellationToken))
+            return NotFound();
+        if (material.EnPublicados || !material.EnArchivo)
+            return Repetido("Este material ya se puede abrir completo. Recargá la página.");
+
+        dbContext.PedidosArchivos.Add(new PedidoArchivo { MaterialId = id, UsuarioId = UsuarioId });
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException error)
+            when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Ya lo había pedido.
+        }
+        return NoContent();
+    }
+
+    /// <summary>Lo que pidió el usuario y ya se puede abrir. Deja de aparecer cuando ve el aviso.</summary>
+    [HttpGet("pedidos/listos")]
+    public Task<List<PedidoListoDto>> ListarPedidosListos(CancellationToken cancellationToken) =>
+        dbContext.PedidosListos(UsuarioId)
+            .OrderBy(p => p.Fecha)
+            .Select(p => new PedidoListoDto(p.MaterialId, p.Material.Titulo!))
+            .ToListAsync(cancellationToken);
+
+    /// <summary>Material archivado que alguien pidió, primero lo que más espera.</summary>
+    [Authorize(Roles = Roles.Administrador)]
+    [HttpGet("pedidos")]
+    public Task<List<PedidoArchivoDto>> ListarPedidos(CancellationToken cancellationToken) =>
+        dbContext.MaterialesPedidos
+            .OrderBy(m => m.Pedidos.Min(p => p.Fecha))
+            .Take(PorPagina)
+            .Select(m => new PedidoArchivoDto(
+                m.Id, TareasMaterial.Clave(m.Id), m.Carrera.Corto,
+                dbContext.MateriasPlanes
+                    .Where(x => x.CarreraId == m.CarreraId && x.PlanNumero == m.PlanNumero && x.Codigo == m.MateriaCodigo)
+                    .Select(x => x.Nombre).FirstOrDefault(),
+                m.Titulo!, m.Anio, m.Paginas, m.Tamano, m.Pedidos.Count, m.Pedidos.Min(p => p.Fecha)))
+            .ToListAsync(cancellationToken);
+
+    /// <summary>
+    /// Vuelve a publicar completo un material archivado. La API no llega al archivo: lo sube la administración, y tiene
+    /// que ser el mismo, byte por byte, así que ya está limpio y revisado.
+    /// </summary>
+    [Authorize(Roles = Roles.Administrador)]
+    [HttpPost("{id:guid}/devolver")]
+    [RequestSizeLimit(MaximoPedido)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaximoPedido)]
+    public async Task<IActionResult> Devolver(Guid id, IFormFile archivo, CancellationToken cancellationToken)
+    {
+        if (!almacenes.Listos)
+            return Problem("Falta configurar los almacenamientos.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        var material = await dbContext.Materiales.AsNoTracking()
+            .SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
+        if (material is null)
+            return NotFound();
+        if (!material.EnArchivo || material.EnPublicados)
+            return Repetido("Este material no está archivado.");
+
+        using var memoria = new MemoryStream((int)archivo.Length);
+        await archivo.CopyToAsync(memoria, cancellationToken);
+        if (CalcularHash([memoria.ToArray()]) != material.HashArchivo)
+            return Invalido($"Ese no es el archivo que se había publicado. Buscá {TareasMaterial.Clave(id)}.");
+
+        memoria.Position = 0;
+        await almacenes.Publicados!.GuardarAsync(TareasMaterial.Clave(id), memoria, cancellationToken);
+        await dbContext.Materiales
+            .Where(m => m.Id == id)
+            .ExecuteUpdateAsync(m => m
+                .SetProperty(x => x.EnPublicados, true)
+                .SetProperty(x => x.UltimaLectura, DateTimeOffset.UtcNow), cancellationToken);
+        tareas.Avisar();
+        return NoContent();
+    }
+
+    /// <summary>
+    /// El PDF, o su primera página si está archivado. Lo aprobado lo lee cualquiera con sesión; el resto, solo quien lo
+    /// puede revisar.
+    /// </summary>
+    [HttpGet("{id:guid}/archivo")]
+    public async Task<IActionResult> Descargar(Guid id, CancellationToken cancellationToken)
+    {
+        var material = await dbContext.Materiales.AsNoTracking()
+            .SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
+        if (material is null)
+            return NotFound();
+
+        var publicado = await EstaPublicado(material, cancellationToken);
+        // 404 y no 403, para no confirmar que existe.
+        if (!publicado && !await PuedeRevisar(material.CarreraId, cancellationToken))
+            return NotFound();
+
+        var archivado = material.EnArchivo && !material.EnPublicados;
+        var archivo = archivado
+            ? await almacenes.Publicados!.AbrirAsync(TareasMaterial.ClaveMuestra(id), cancellationToken)
+            : await tareas.AbrirAsync(material, cancellationToken);
+        if (archivo is null)
+            return Problem(
+                "No pudimos abrir el archivo. Probá de nuevo más tarde.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+
+        // Alcanza con anotarlo una vez por día. Ver la muestra no cuenta.
+        if (publicado && !archivado && material.UltimaLectura < DateTimeOffset.UtcNow.AddDays(-1))
+            await dbContext.Materiales
+                .Where(m => m.Id == id)
+                .ExecuteUpdateAsync(m => m.SetProperty(x => x.UltimaLectura, DateTimeOffset.UtcNow), cancellationToken);
+
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.ContentDisposition = "inline; filename=\"apuntes.pdf\"";
+        if (!archivado)
+            Response.ContentLength = material.Tamano;
+        return File(archivo, "application/pdf");
+    }
+
+    /// <summary>Igual que en el listado: si la carrera se cierra, su material deja de verse.</summary>
+    private async Task<bool> EstaPublicado(Material material, CancellationToken cancellationToken) =>
+        material.Estado == EstadosMaterial.Aprobado && await dbContext.Carreras.AnyAsync(
+            c => c.Id == material.CarreraId && c.Activa && c.Centros.Any(x => x.Activo), cancellationToken);
+
+    private async Task<IActionResult> Decidir(
+        Guid id, string estado, string? motivo, Action<Material> completar, CancellationToken cancellationToken)
+    {
+        var material = await dbContext.Materiales.FindAsync([id], cancellationToken);
+        if (material is null || !await PuedeRevisar(material.CarreraId, cancellationToken))
+            return NotFound();
+        if (material.Estado != EstadosMaterial.Pendiente)
+            return Repetido("Otra persona ya revisó este material.");
+
+        completar(material);
+        material.Estado = estado;
+        material.MotivoRechazo = motivo;
+        material.DecididoEn = DateTimeOffset.UtcNow;
+        material.AvisoVisto = false;
+        return await GuardarDecision(material, estado, motivo, cancellationToken);
+    }
+
+    private async Task<IActionResult> GuardarDecision(
+        Material material, string accion, string? motivo, CancellationToken cancellationToken)
+    {
+        dbContext.DecisionesMateriales.Add(
+            new DecisionMaterial { MaterialId = material.Id, UsuarioId = UsuarioId, Accion = accion, Motivo = motivo });
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Repetido("Este material cambió mientras lo revisabas. Recargá la página.");
+        }
+        tareas.Avisar();
+        return NoContent();
+    }
+
+    /// <summary>Se consulta en la base en cada pedido, así un cambio en el centro tiene efecto inmediato.</summary>
+    private async Task<bool> PuedeRevisar(string carreraId, CancellationToken cancellationToken) =>
+        EsAdministrador
+        || await dbContext.CarrerasQueAdministra(UsuarioId).AnyAsync(c => c.Id == carreraId, cancellationToken);
+
+    private async Task<IActionResult?> BuscarDuplicado(string hash, CancellationToken cancellationToken)
+    {
+        var estado = await dbContext.Materiales
+            .Where(m => m.HashOriginal == hash || m.HashArchivo == hash)
+            .Select(m => m.Estado)
+            .FirstOrDefaultAsync(cancellationToken);
+        return estado switch
+        {
+            null => null,
+            EstadosMaterial.Aprobado => Repetido("Ese archivo ya está publicado. No hace falta subirlo de nuevo."),
+            EstadosMaterial.Rechazado => Repetido("Ese archivo ya se revisó y no se aceptó."),
+            _ => Repetido("Ese archivo ya está subido y espera revisión."),
+        };
+    }
+
+    /// <summary>De un solo archivo es su SHA-256; de varios, el de todos sus SHA-256 en orden.</summary>
+    private static string CalcularHash(IReadOnlyList<byte[]> archivos) =>
+        Convert.ToHexStringLower(archivos.Count == 1
+            ? SHA256.HashData(archivos[0])
+            : SHA256.HashData(archivos.SelectMany(SHA256.HashData).ToArray()));
+
+    private ObjectResult Invalido(string detalle) => Problem(detalle, statusCode: StatusCodes.Status400BadRequest);
+
+    private ObjectResult Repetido(string detalle) => Problem(detalle, statusCode: StatusCodes.Status409Conflict);
+}
