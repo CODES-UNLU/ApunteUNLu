@@ -5,6 +5,7 @@
 - Lo desarrolla el **CODES** (Centro Organizado de Estudiantes de Sistemas · UNLu).
 - El material se organiza por **carrera** y materia. Cada carrera la administra su **centro de estudiantes**, que elige si participa: sin centro a cargo, la carrera figura en el listado pero no se abre.
 - Hoy la única abierta es la **Licenciatura en Sistemas**, a cargo del CODES. El listado está en `apps/web/src/data/carreras.ts`; no agregar centros ni materias sin confirmación.
+- La afiliación de un centro la pide **solo su presidencia o vicepresidencia**. A los estudiantes se les sugiere pedírselo a su centro, nunca escribir ellos la solicitud.
 - La interfaz y los textos visibles para el usuario van en **español**.
 
 Es un monorepo:
