@@ -22,7 +22,7 @@ public class TareasMaterial(
     public static readonly TimeSpan PlazoSinLecturas = TimeSpan.FromDays(365);
 
     /// <summary>R2 regala 10 GB y cobra lo que se pase, sin forma de cortarlo desde Cloudflare. Queda un margen.</summary>
-    public const long TopePublicados = 9_000_000_000;
+    public const long TopePublicados = 9_500_000_000;
 
     private static readonly TimeSpan Intervalo = TimeSpan.FromMinutes(10);
     private const int PorVuelta = 200;
