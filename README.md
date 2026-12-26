@@ -19,7 +19,7 @@ Proyecto desarrollado por el **CODES** (Centro Organizado de Estudiantes de Sist
 | [Literata](https://fonts.google.com/specimen/Literata) y [Public Sans](https://fonts.google.com/specimen/Public+Sans) | Tipografía de títulos (serif) y de texto (sans), desde Google Fonts. | `src/layouts/Layout.astro` |
 | [pnpm](https://pnpm.io) | Gestor de paquetes. El lockfile es `pnpm-lock.yaml`. | `pnpm-lock.yaml` |
 
-Requisitos: **Node.js 22.12 o superior** y pnpm.
+Requisitos: **Node.js 22.23.4 o superior** y pnpm.
 
 ## 🔐 Inicio de sesión y roles
 
