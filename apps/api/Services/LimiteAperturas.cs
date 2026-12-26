@@ -12,14 +12,17 @@ public static class LimiteAperturas
 {
     public const string Politica = "aperturas";
 
+    /// <summary>Para los listados, que muestran una miniatura por archivo.</summary>
+    public const string PoliticaListados = "listados";
+
     private const int PorHora = 100;
+    private const int ListadosPorHora = 300;
 
     public static IServiceCollection AddLimiteAperturas(this IServiceCollection servicios) =>
         servicios.AddRateLimiter(opciones =>
         {
-            opciones.AddPolicy(Politica, contexto => RateLimitPartition.GetFixedWindowLimiter(
-                contexto.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "",
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = PorHora, Window = TimeSpan.FromHours(1) }));
+            opciones.AddPolicy(Politica, contexto => PorPersona(contexto, PorHora));
+            opciones.AddPolicy(PoliticaListados, contexto => PorPersona(contexto, ListadosPorHora));
 
             opciones.OnRejected = async (contexto, cancellationToken) =>
             {
@@ -30,7 +33,12 @@ public static class LimiteAperturas
                 // Texto simple: los archivos se abren en una pestaña, así que se lee tal cual.
                 respuesta.ContentType = "text/plain; charset=utf-8";
                 await respuesta.WriteAsync(
-                    "Abriste muchos archivos en poco tiempo. Esperá un rato y probá de nuevo.", cancellationToken);
+                    "Abriste mucho material en poco tiempo. Esperá un rato y probá de nuevo.", cancellationToken);
             };
         });
+
+    private static RateLimitPartition<string> PorPersona(HttpContext contexto, int cantidad) =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            contexto.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = cantidad, Window = TimeSpan.FromHours(1) });
 }

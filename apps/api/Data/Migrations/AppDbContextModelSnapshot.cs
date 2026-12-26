@@ -302,6 +302,9 @@ namespace Api.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<bool>("TieneMiniatura")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Titulo")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");

@@ -135,13 +135,19 @@ const enlace =
 				rel="noopener"
 				class="flex min-h-11 items-center gap-3 py-3 focus-visible:outline-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300"
 			>
-				<FileText class="size-6 shrink-0 text-brand-700 dark:text-brand-300" />
+				<!-- La imagen es decorativa: el enlace ya dice el título. -->
+				<span
+					class="grid aspect-3/4 w-16 shrink-0 place-items-center overflow-hidden rounded border border-neutral-200 bg-neutral-50 sm:w-20 dark:border-neutral-700 dark:bg-neutral-800"
+				>
+					<FileText class="size-6 text-brand-700 dark:text-brand-300" />
+					<img data-miniatura hidden alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="size-full object-contain" />
+				</span>
 				<span class="min-w-0">
 					<span data-titulo class="block font-medium break-words text-brand-700 underline underline-offset-2 dark:text-brand-300"></span>
 					<span data-detalle class="block text-sm text-neutral-600 dark:text-neutral-400"></span>
 				</span>
 			</a>
-			<div data-archivado hidden class="pb-4 pl-9">
+			<div data-archivado hidden class="pb-4">
 				<p data-resultado role="status" class="max-w-prose text-sm leading-relaxed">
 					Hace mucho que nadie lo abre, así que está archivado. Podés ver la primera página y pedir el resto.
 				</p>
@@ -250,6 +256,19 @@ const enlace =
 		});
 	}
 
+	/** Si no tiene miniatura, o no se puede bajar, queda el ícono. */
+	function mostrarMiniatura(fila: HTMLElement, direccion: string) {
+		const imagen = fila.querySelector<HTMLImageElement>('[data-miniatura]')!;
+		const icono = fila.querySelector('svg')!;
+		const mostrar = (hay: boolean) => {
+			imagen.hidden = !hay;
+			icono.toggleAttribute('hidden', hay);
+		};
+		imagen.addEventListener('error', () => mostrar(false));
+		imagen.src = direccion;
+		mostrar(true);
+	}
+
 	/** De lo archivado se ve la primera página, y el resto se pide. */
 	function mostrarArchivado(fila: HTMLElement, { id, titulo, pedido }: MaterialPublicado) {
 		const bloque = fila.querySelector<HTMLElement>('[data-archivado]')!;
@@ -292,6 +311,7 @@ const enlace =
 						fila.querySelector('[data-detalle]')!.textContent = [uno.anio, describirArchivo(uno), otra && `De ${nombreMateria(otra)}`]
 							.filter(Boolean)
 							.join(' · ');
+						if (uno.miniatura) mostrarMiniatura(fila, uno.miniatura);
 						if (uno.archivado) mostrarArchivado(fila, uno);
 						return fila;
 					}),

@@ -6,9 +6,10 @@ namespace Api.DTOs;
 /// <param name="MateriaCodigo">Puede ser el de una materia equivalente a la que se consultó.</param>
 /// <param name="Archivado">Solo se puede abrir la primera página. El resto hay que pedirlo.</param>
 /// <param name="Pedido">El usuario ya lo pidió.</param>
+/// <param name="Miniatura">Enlace que vence a la imagen de la primera página. Vacío si no tiene.</param>
 public record MaterialDto(
     Guid Id, string Tipo, string Titulo, int? Anio, int Paginas, long Tamano, string MateriaCodigo,
-    bool Archivado, bool Pedido)
+    bool Archivado, bool Pedido, string? Miniatura = null)
 {
     public const int LargoTitulo = 120;
     public const int LargoMotivo = 500;
@@ -32,11 +33,13 @@ public record PedidoListoDto(Guid Id, string Titulo);
 /// <summary>Lo que ve quien revisa. No dice quién lo subió.</summary>
 /// <param name="DecididoPor">Solo lo recibe la administración general.</param>
 /// <param name="SePuedeRevertir">Un rechazo deja de poder revertirse cuando se borra el archivo.</param>
+/// <param name="FaltaMiniatura">Está publicado sin miniatura y se la puede crear.</param>
 public record MaterialEnRevisionDto(
     Guid Id, string CarreraId, string Carrera, string PlanNumero, string MateriaCodigo, string? Materia,
     int Paginas, long Tamano, DateTimeOffset SubidoEn, string Estado,
     string? Tipo, string? Titulo, int? Anio, string? MotivoRechazo,
-    DateTimeOffset? DecididoEn, string? DecididoPor, bool SePuedeRevertir, bool TieneArchivo);
+    DateTimeOffset? DecididoEn, string? DecididoPor, bool SePuedeRevertir, bool TieneArchivo,
+    bool FaltaMiniatura);
 
 public class SubirMaterialDto
 {

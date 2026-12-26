@@ -83,7 +83,7 @@ public class TareasMaterial(
                     // Con una sola página, la muestra sería el archivo entero. Y uno más grande no se podría devolver.
                     || (m.EnPublicados && m.UltimaLectura < sinLecturas
                         && m.Paginas > 1 && m.Tamano <= MaterialController.MaximoBytes)))
-                || (m.Estado != EstadosMaterial.Aprobado && m.EnPublicados)
+                || (m.Estado != EstadosMaterial.Aprobado && (m.EnPublicados || m.TieneMiniatura))
                 || (m.Estado == EstadosMaterial.Rechazado && m.DecididoEn < vencidos
                     && (m.EnPendientes || m.HashOriginal != null)))
             // Al azar, para que unos pocos que fallan siempre no frenen al resto.
@@ -95,6 +95,9 @@ public class TareasMaterial(
         {
             try
             {
+                if (material.Estado != EstadosMaterial.Aprobado && material.TieneMiniatura)
+                    await QuitarMiniatura(dbContext, material, cancellationToken);
+
                 if (material.Estado == EstadosMaterial.Aprobado)
                     await UbicarAprobado(dbContext, material, sinLecturas, cancellationToken);
                 else if (material.Estado == EstadosMaterial.Rechazado && material.DecididoEn < vencidos)
@@ -162,6 +165,15 @@ public class TareasMaterial(
         await dbContext.Materiales
             .Where(m => m.Id == material.Id)
             .ExecuteUpdateAsync(m => m.SetProperty(x => x.EnArchivo, false), cancellationToken);
+    }
+
+    /// <summary>Solo tiene miniatura lo aprobado. Lo archivado la conserva: es de la página que se sigue viendo.</summary>
+    private async Task QuitarMiniatura(AppDbContext dbContext, Material material, CancellationToken cancellationToken)
+    {
+        await almacenes.Publicados!.BorrarAsync(ClaveMiniatura(material.Id), cancellationToken);
+        await dbContext.Materiales
+            .Where(m => m.Id == material.Id && m.Estado != EstadosMaterial.Aprobado)
+            .ExecuteUpdateAsync(m => m.SetProperty(x => x.TieneMiniatura, false), cancellationToken);
     }
 
     /// <summary>Una decisión revertida devuelve el archivo a los pendientes.</summary>
@@ -255,6 +267,9 @@ public class TareasMaterial(
 
     /// <summary>La primera página de lo archivado.</summary>
     public static string ClaveMuestra(Guid id) => $"muestras/{id:N}.pdf";
+
+    /// <summary>Imagen de la primera página, para los listados.</summary>
+    public static string ClaveMiniatura(Guid id) => $"miniaturas/{id:N}.jpg";
 
     /// <summary>De esta carpeta se lo lleva el servidor propio. Ver <c>docs/subida-de-material.md</c>.</summary>
     private static string ClaveArchivar(Guid id) => $"archivar/{id:N}.pdf";

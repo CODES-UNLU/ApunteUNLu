@@ -30,15 +30,20 @@ public class MaterialController(
     private const int MaximoFotos = 40;
     private const int MaximoPendientes = 20;
     private const int PorPagina = 100;
+    private const int MaximoMiniatura = 100 * 1024;
 
     /// <summary>Alcanza para que baje con una conexión lenta. Quien tenga el enlace puede leerlo hasta que venza.</summary>
     private static readonly TimeSpan PlazoEnlace = TimeSpan.FromMinutes(5);
+
+    /// <summary>Más largo, porque cada miniatura se pide recién cuando aparece en la pantalla.</summary>
+    private static readonly TimeSpan PlazoMiniatura = TimeSpan.FromHours(1);
 
     private Guid UsuarioId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool EsAdministrador => User.IsInRole(Roles.Administrador);
 
     /// <summary>Material aprobado de una materia y de sus equivalentes, primero el más reciente.</summary>
     [HttpGet]
+    [EnableRateLimiting(LimiteAperturas.PoliticaListados)]
     public async Task<List<MaterialDto>> Listar(
         [FromQuery] string carreraId, [FromQuery] string codigo, CancellationToken cancellationToken)
     {
@@ -54,7 +59,7 @@ public class MaterialController(
             .Distinct()
             .ToList();
 
-        return await dbContext.Materiales
+        var materiales = await dbContext.Materiales
             .Where(m => m.Estado == EstadosMaterial.Aprobado
                 && m.CarreraId == carreraId
                 && servibles.Contains(m.MateriaCodigo)
@@ -62,9 +67,38 @@ public class MaterialController(
                 && m.Carrera.Centros.Any(c => c.Activo))
             .OrderByDescending(m => m.Anio ?? 0)
             .ThenByDescending(m => m.DecididoEn)
-            .Select(m => new MaterialDto(m.Id, m.Tipo!, m.Titulo!, m.Anio, m.Paginas, m.Tamano, m.MateriaCodigo,
-                m.EnArchivo && !m.EnPublicados, m.Pedidos.Any(p => p.UsuarioId == usuarioId)))
+            .Select(m => new
+            {
+                m.TieneMiniatura,
+                Datos = new MaterialDto(m.Id, m.Tipo!, m.Titulo!, m.Anio, m.Paginas, m.Tamano, m.MateriaCodigo,
+                    m.EnArchivo && !m.EnPublicados, m.Pedidos.Any(p => p.UsuarioId == usuarioId), null),
+            })
             .ToListAsync(cancellationToken);
+
+        // Los enlaces se firman acá, sin consultar a R2.
+        var listado = new List<MaterialDto>(materiales.Count);
+        foreach (var material in materiales)
+            listado.Add(material.TieneMiniatura
+                ? material.Datos with { Miniatura = await EnlazarMiniatura(material.Datos.Id, cancellationToken) }
+                : material.Datos);
+        return listado;
+    }
+
+    private async Task<string?> EnlazarMiniatura(Guid id, CancellationToken cancellationToken)
+    {
+        if (almacenes.Publicados is not { } publicados)
+            return null;
+        var clave = TareasMaterial.ClaveMiniatura(id);
+        if (publicados is not AlmacenCarpeta)
+            return await publicados.CrearEnlaceAsync(clave, "inline", PlazoMiniatura);
+
+        // En desarrollo no hay enlaces: va adentro de la respuesta.
+        await using var archivo = await publicados.AbrirAsync(clave, cancellationToken);
+        if (archivo is null)
+            return null;
+        using var memoria = new MemoryStream();
+        await archivo.CopyToAsync(memoria, cancellationToken);
+        return $"data:image/jpeg;base64,{Convert.ToBase64String(memoria.ToArray())}";
     }
 
     /// <summary>Sube un PDF, o varias fotos que se unen en uno. Queda pendiente de revisión.</summary>
@@ -214,7 +248,8 @@ public class MaterialController(
                     : null,
                 esAdministrador && ((m.Estado == EstadosMaterial.Aprobado && !m.EnArchivo)
                     || (m.Estado == EstadosMaterial.Rechazado && m.DecididoEn > limite)),
-                m.EnPendientes || m.EnPublicados || m.EnArchivo))
+                m.EnPendientes || m.EnPublicados || m.EnArchivo,
+                m.Estado == EstadosMaterial.Aprobado && !m.TieneMiniatura && (m.EnPendientes || m.EnPublicados)))
             .ToListAsync(cancellationToken);
     }
 
@@ -233,6 +268,47 @@ public class MaterialController(
             material.Anio = datos.Anio;
             material.UltimaLectura = DateTimeOffset.UtcNow;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Guarda la imagen de la primera página de un material aprobado. La arma el navegador de quien lo revisa, para no
+    /// gastar la CPU de la API.
+    /// </summary>
+    [HttpPut("{id:guid}/miniatura")]
+    [RequestSizeLimit(MaximoMiniatura + 10 * 1024)]
+    public async Task<IActionResult> GuardarMiniatura(Guid id, IFormFile imagen, CancellationToken cancellationToken)
+    {
+        if (almacenes.Publicados is not { } publicados)
+            return Problem("Falta configurar los almacenamientos.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        var material = await dbContext.Materiales.AsNoTracking()
+            .SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
+        if (material is null || !await PuedeRevisar(material.CarreraId, cancellationToken))
+            return NotFound();
+        if (material.Estado != EstadosMaterial.Aprobado)
+            return Repetido("Este material no está publicado.");
+        if (imagen.Length > MaximoMiniatura)
+            return Invalido("La vista previa pesa demasiado.");
+
+        using var memoria = new MemoryStream((int)imagen.Length);
+        await imagen.CopyToAsync(memoria, cancellationToken);
+        byte[] limpia;
+        try
+        {
+            limpia = LimpiadorArchivos.LimpiarMiniatura(memoria.ToArray());
+        }
+        catch (ArchivoInvalidoException error)
+        {
+            return Invalido(error.Message);
+        }
+
+        // Desde acá no se cancela, para no dejar la imagen guardada sin su marca.
+        await publicados.GuardarAsync(
+            TareasMaterial.ClaveMiniatura(id), new MemoryStream(limpia), CancellationToken.None);
+        // Sin filtrar por estado: si se revirtió mientras tanto, la marca hace que TareasMaterial la borre.
+        await dbContext.Materiales
+            .Where(m => m.Id == id)
+            .ExecuteUpdateAsync(m => m.SetProperty(x => x.TieneMiniatura, true), CancellationToken.None);
+        return NoContent();
     }
 
     [HttpPost("{id:guid}/rechazar")]

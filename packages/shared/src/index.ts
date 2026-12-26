@@ -151,6 +151,8 @@ export interface MaterialPublicado {
 /** Respuesta de `GET /api/material/pedidos` (`PedidoArchivoDto`). */
 export interface PedidoArchivo {
   id: string;
+  /** Enlace que vence a la imagen de la primera página. `null` si no tiene. */
+  miniatura: string | null;
   /** Nombre con el que está guardado en el archivo. */
   archivo: string;
   carrera: string;
@@ -208,3 +210,5 @@ export interface MaterialEnRevision {
   /** `false` si era un rechazo y el archivo ya se borró. */
   tieneArchivo: boolean;
 }
+  /** Está publicado sin miniatura y se la puede crear. */
+  faltaMiniatura: boolean;

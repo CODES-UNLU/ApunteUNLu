@@ -87,6 +87,10 @@ const secundario =
 						</form>
 					</details>
 				</div>
+				<div data-miniatura hidden class="mt-2">
+					<button type="button" class={secundario}>Crear la vista previa</button>
+					<p data-resultado role="status" class="mt-2 empty:hidden"></p>
+				</div>
 				<div data-revertir hidden class="mt-2">
 					<button type="button" class={secundario}>Revertir la decisión</button>
 					<p data-resultado role="status" class="mt-2 empty:hidden"></p>
@@ -123,6 +127,7 @@ const secundario =
 	import type { MaterialEnRevision, PedidoArchivo } from '@apunteunlu/shared';
 	import { clonar, enviar, obtener } from '../scripts/api';
 	import { describirArchivo, direccionArchivo } from '../scripts/material';
+	import { crearMiniatura, guardarMiniatura } from '../scripts/miniatura';
 	import { esAdministrador, obtenerUsuario, puedeRevisar } from '../scripts/sesion';
 
 	const estado = document.querySelector<HTMLElement>('#estado-revision')!;
@@ -181,13 +186,15 @@ const secundario =
 					: `Rechazado ${cuando}. Motivo: ${material.motivoRechazo}`;
 		}
 
+		/** Devuelve si salió bien. */
 		async function decidir(formulario: HTMLFormElement, accion: string, cuerpo: object) {
 			const boton = formulario.querySelector('button')!;
 			boton.disabled = true;
 			const { error } = await enviar('POST', `${ruta}/${accion}`, cuerpo);
+			if (error === undefined) return true;
 			boton.disabled = false;
-			if (error) formulario.querySelector('[data-resultado]')!.textContent = error;
-			else quitar();
+			formulario.querySelector('[data-resultado]')!.textContent = error;
+			return false;
 		}
 
 		const aprobar = buscar<HTMLFormElement>('aprobar');
@@ -197,6 +204,11 @@ const secundario =
 		campos.titulo.value = material.titulo ?? '';
 		campos.anio.value = material.anio?.toString() ?? '';
 		campos.anio.max = String(new Date().getFullYear());
+		// Se empieza a crear al abrir el formulario, para no hacer esperar después de aprobar.
+		let miniatura: Promise<Blob | null> | undefined;
+		aprobar.closest('details')!.addEventListener('toggle', () => {
+			if (material.tieneArchivo) miniatura ??= crearMiniatura(material.id);
+		});
 		aprobar.addEventListener('submit', async (evento) => {
 			evento.preventDefault();
 			const cuerpo = {
@@ -204,13 +216,31 @@ const secundario =
 				titulo: campos.titulo.value,
 				anio: campos.anio.value ? Number(campos.anio.value) : null,
 			};
-			await decidir(aprobar, 'aprobar', cuerpo);
+			if (!(await decidir(aprobar, 'aprobar', cuerpo))) return;
+			// Ya está publicado. Si esto falla, se puede crear después desde «Ya revisados».
+			aprobar.querySelector('[data-resultado]')!.textContent = 'Publicado. Guardando la vista previa…';
+			const imagen = await miniatura;
+			if (imagen) await guardarMiniatura(material.id, imagen);
+			quitar();
 		});
 
 		const rechazar = buscar<HTMLFormElement>('rechazar');
 		rechazar.addEventListener('submit', async (evento) => {
 			evento.preventDefault();
-			await decidir(rechazar, 'rechazar', { motivo: rechazar.querySelector('textarea')!.value });
+			if (await decidir(rechazar, 'rechazar', { motivo: rechazar.querySelector('textarea')!.value })) quitar();
+		});
+
+		const faltante = buscar('miniatura');
+		faltante.hidden = !material.faltaMiniatura;
+		const crearla = faltante.querySelector('button')!;
+		crearla.addEventListener('click', async () => {
+			const resultado = faltante.querySelector('[data-resultado]')!;
+			crearla.disabled = true;
+			resultado.textContent = 'Creando la vista previa…';
+			const { error } = await guardarMiniatura(material.id, await crearMiniatura(material.id));
+			crearla.disabled = false;
+			resultado.textContent = error ?? 'Listo. Ya se ve en el listado de la materia.';
+			if (error === undefined) crearla.remove();
 		});
 
 		const revertir = buscar('revertir');
