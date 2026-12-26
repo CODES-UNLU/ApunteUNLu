@@ -133,7 +133,7 @@ public class TareasMaterial(
             using var archivo = await LeerAsync(material, cancellationToken);
             var muestra = await limpiador.ObtenerPrimeraPaginaAsync(archivo.ToArray(), cancellationToken);
             await publicados.GuardarAsync(ClaveMuestra(material.Id), new MemoryStream(muestra), cancellationToken);
-            await publicados.GuardarAsync(ClaveArchivar(material.Id), archivo, cancellationToken);
+            await publicados.CopiarAsync(Clave(material.Id), ClaveArchivar(material.Id), cancellationToken);
             if (await publicados.ObtenerTamanoAsync(ClaveArchivar(material.Id), cancellationToken) != material.Tamano)
                 throw new InvalidOperationException("No se pudo comprobar la copia para archivar.");
 
@@ -242,6 +242,35 @@ public class TareasMaterial(
 
     /// <summary>De esta carpeta se lo lleva el servidor propio. Ver <c>docs/subida-de-material.md</c>.</summary>
     private static string ClaveArchivar(Guid id) => $"archivar/{id:N}.pdf";
+
+    /// <summary>
+    /// Dónde está lo que se puede leer de un material: el archivo o, si está archivado, su primera página.
+    /// Si un almacenamiento no responde, prueba con el siguiente.
+    /// </summary>
+    public async Task<(IAlmacen Almacen, string Clave)?> UbicarAsync(Material material, CancellationToken cancellationToken)
+    {
+        (IAlmacen? Almacen, string Clave)[] lugares = material.EnArchivo && !material.EnPublicados
+            ? [(almacenes.Publicados, ClaveMuestra(material.Id))]
+            : [
+                (material.EnPublicados ? almacenes.Publicados : null, Clave(material.Id)),
+                (material.EnPendientes ? almacenes.Pendientes : null, Clave(material.Id)),
+            ];
+        foreach (var (almacen, clave) in lugares)
+        {
+            if (almacen is null)
+                continue;
+            try
+            {
+                if (await almacen.ObtenerTamanoAsync(clave, cancellationToken) is not null)
+                    return (almacen, clave);
+            }
+            catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                logger.LogError(error, "No se pudo buscar el archivo {Id} en {Almacen}.", material.Id, almacen.GetType().Name);
+            }
+        }
+        return null;
+    }
 
     /// <summary>Abre el archivo desde donde esté. Si un almacenamiento no responde, prueba con el siguiente.</summary>
     public async Task<Stream?> AbrirAsync(Material material, CancellationToken cancellationToken)

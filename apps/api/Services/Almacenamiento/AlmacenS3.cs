@@ -32,6 +32,8 @@ public class AlmacenS3(IAmazonS3 cliente, string bucket) : IAlmacen
             bucket!);
     }
 
+    private bool UsaHttps => cliente.Config.ServiceURL.StartsWith("https:", StringComparison.OrdinalIgnoreCase);
+
     public Task GuardarAsync(string clave, Stream contenido, CancellationToken cancellationToken) =>
         cliente.PutObjectAsync(new PutObjectRequest
         {
@@ -42,7 +44,7 @@ public class AlmacenS3(IAmazonS3 cliente, string bucket) : IAlmacen
             ContentType = "application/pdf",
             // R2 no admite la firma por partes que usa el SDK. Sin HTTPS, el contenido sí tiene que ir firmado.
             UseChunkEncoding = false,
-            DisablePayloadSigning = cliente.Config.ServiceURL.StartsWith("https:", StringComparison.OrdinalIgnoreCase),
+            DisablePayloadSigning = UsaHttps,
             DisableDefaultChecksumValidation = true,
         }, cancellationToken);
 
@@ -68,6 +70,24 @@ public class AlmacenS3(IAmazonS3 cliente, string bucket) : IAlmacen
         {
             return null;
         }
+    }
+
+    public Task CopiarAsync(string clave, string destino, CancellationToken cancellationToken) =>
+        cliente.CopyObjectAsync(bucket, clave, bucket, destino, cancellationToken);
+
+    public async Task<string?> CrearEnlaceAsync(string clave, string disposicion, TimeSpan plazo)
+    {
+        var pedido = new GetPreSignedUrlRequest
+        {
+            BucketName = bucket,
+            Key = clave,
+            Expires = DateTime.UtcNow + plazo,
+            Protocol = UsaHttps ? Protocol.HTTPS : Protocol.HTTP,
+        };
+        pedido.ResponseHeaderOverrides.ContentType = "application/pdf";
+        pedido.ResponseHeaderOverrides.ContentDisposition = disposicion;
+        pedido.ResponseHeaderOverrides.CacheControl = "private, no-store";
+        return await cliente.GetPreSignedURLAsync(pedido);
     }
 
     public Task BorrarAsync(string clave, CancellationToken cancellationToken) =>

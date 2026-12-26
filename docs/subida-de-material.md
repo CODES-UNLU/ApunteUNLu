@@ -22,7 +22,8 @@ Quien revisa y quien lee no ven quién subió el material.
 | **Cloudflare R2** | Lo aprobado, y la primera página de lo archivado |
 | **Garage** (S3 en un servidor propio) | Lo archivado: lo aprobado que nadie abre hace un año |
 
-- Los tres son privados. Los archivos se entregan siempre a través de la API, que controla la sesión.
+- Los tres son privados. La API controla la sesión y el permiso, y lleva a un **enlace directo a R2 o a Azure Blob Storage que vence a los 5 minutos**. Así, leer y revisar no gasta la salida de datos de la API. Hasta que vence, quien tenga el enlace puede abrir ese archivo sin sesión.
+- Para crear los enlaces, la cadena de conexión de Azure tiene que incluir la clave de la cuenta (`AccountKey`).
 - Decidir solo cambia la base. `TareasMaterial` mueve los archivos en segundo plano, enseguida y cada 10 minutos, y reintenta lo que falla.
 - Antes de borrar una copia comprueba que exista otra del mismo tamaño. La excepción es lo rechazado que cumplió 30 días: se borra y queda solo el registro con el motivo.
 - Cada archivo aprobado está **en un solo lugar: no hay respaldo**. Si R2 o Garage pierden datos, esos archivos se pierden.
@@ -95,7 +96,7 @@ Sin Azure o R2, el sitio funciona pero no deja subir. Garage no se configura en 
 La API está en el plan gratuito de Azure App Service (F1), que tiene dos límites a tener en cuenta:
 
 - **Se duerme sin uso**, porque no tiene Always On. La tarea corre dentro de la API, así que los plazos se cumplen recién cuando alguien entra al sitio.
-- **165 MB de salida.** Los PDF pasan por la API, así que cada lectura los gasta, y también cada copia a Azure Blob Storage o a R2.
+- **165 MB de salida.** Abrir un PDF no los gasta, porque va directo desde el almacenamiento. Subirlo sí: la API lo copia una vez a Azure Blob Storage y, si se aprueba, otra a R2. Un archivo de 5 MB aprobado gasta unos 10 MB.
 
 ## Datos ocultos
 

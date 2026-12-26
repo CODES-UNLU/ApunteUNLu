@@ -1,6 +1,6 @@
 namespace Api.Services.Almacenamiento;
 
-/// <summary>Un lugar donde guardar archivos. Todos son privados: los archivos se entregan siempre a través de la API.</summary>
+/// <summary>Un lugar donde guardar archivos. Todos son privados: la API controla el permiso y entrega un enlace que vence.</summary>
 public interface IAlmacen
 {
     /// <param name="contenido">Tiene que permitir volver al inicio, porque los reintentos lo leen de nuevo.</param>
@@ -11,6 +11,15 @@ public interface IAlmacen
 
     /// <summary>Devuelve <c>null</c> si el archivo no está.</summary>
     Task<long?> ObtenerTamanoAsync(string clave, CancellationToken cancellationToken);
+
+    /// <summary>Copia dentro del almacenamiento, sin que el archivo pase por la API.</summary>
+    Task CopiarAsync(string clave, string destino, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Enlace para leer el archivo directo del almacenamiento, sin gastar la salida de datos de la API.
+    /// Devuelve <c>null</c> si el almacenamiento no puede crearlos.
+    /// </summary>
+    Task<string?> CrearEnlaceAsync(string clave, string disposicion, TimeSpan plazo);
 
     /// <summary>No falla si el archivo ya no está.</summary>
     Task BorrarAsync(string clave, CancellationToken cancellationToken);

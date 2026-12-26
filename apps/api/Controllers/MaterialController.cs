@@ -29,6 +29,9 @@ public class MaterialController(
     private const int MaximoPendientes = 20;
     private const int PorPagina = 100;
 
+    /// <summary>Alcanza para que baje con una conexión lenta. Quien tenga el enlace puede leerlo hasta que venza.</summary>
+    private static readonly TimeSpan PlazoEnlace = TimeSpan.FromMinutes(5);
+
     private Guid UsuarioId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private bool EsAdministrador => User.IsInRole(Roles.Administrador);
 
@@ -340,8 +343,8 @@ public class MaterialController(
     }
 
     /// <summary>
-    /// El PDF, o su primera página si está archivado. Lo aprobado lo lee cualquiera con sesión; el resto, solo quien lo
-    /// puede revisar.
+    /// Lleva al PDF, o a su primera página si está archivado. Lo aprobado lo lee cualquiera con sesión; el resto, solo
+    /// quien lo puede revisar. El archivo no pasa por la API, que tiene poca salida de datos: va con un enlace que vence.
     /// </summary>
     [HttpGet("{id:guid}/archivo")]
     public async Task<IActionResult> Descargar(Guid id, CancellationToken cancellationToken)
@@ -357,10 +360,7 @@ public class MaterialController(
             return NotFound();
 
         var archivado = material.EnArchivo && !material.EnPublicados;
-        var archivo = archivado
-            ? await almacenes.Publicados!.AbrirAsync(TareasMaterial.ClaveMuestra(id), cancellationToken)
-            : await tareas.AbrirAsync(material, cancellationToken);
-        if (archivo is null)
+        if (await tareas.UbicarAsync(material, cancellationToken) is not { } lugar)
             return Problem(
                 "No pudimos abrir el archivo. Probá de nuevo más tarde.",
                 statusCode: StatusCodes.Status503ServiceUnavailable);
@@ -372,10 +372,16 @@ public class MaterialController(
                 .ExecuteUpdateAsync(m => m.SetProperty(x => x.UltimaLectura, DateTimeOffset.UtcNow), cancellationToken);
 
         Response.Headers.CacheControl = "private, no-store";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+        var disposicion = $"inline; filename=\"{(archivado ? "apuntes-primera-pagina" : "apuntes")}.pdf\"";
+        if (await lugar.Almacen.CrearEnlaceAsync(lugar.Clave, disposicion, PlazoEnlace) is { } enlace)
+            return Redirect(enlace);
+
+        // Sin enlaces, como en desarrollo, lo entrega la API.
+        if (await lugar.Almacen.AbrirAsync(lugar.Clave, cancellationToken) is not { } archivo)
+            return NotFound();
         Response.Headers.XContentTypeOptions = "nosniff";
-        Response.Headers.ContentDisposition = "inline; filename=\"apuntes.pdf\"";
-        if (!archivado)
-            Response.ContentLength = material.Tamano;
+        Response.Headers.ContentDisposition = disposicion;
         return File(archivo, "application/pdf");
     }
 
