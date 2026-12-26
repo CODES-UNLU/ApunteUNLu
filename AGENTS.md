@@ -12,7 +12,7 @@
 Es un monorepo:
 
 - `apps/web`: sitio en Astro 7 y Tailwind CSS 4 (vía `@tailwindcss/vite`).
-- `apps/api`: API en ASP.NET Core (.NET 10 LTS, C#).
+- `apps/api`: API en ASP.NET Core (.NET 10 LTS, C#) con PostgreSQL, Entity Framework Core (`Npgsql.EntityFrameworkCore.PostgreSQL`) y ASP.NET Core Identity.
 - `packages/shared` (`@apunteunlu/shared`): tipos TypeScript de las respuestas de la API. Si cambia un DTO de `apps/api/DTOs`, actualizar su tipo acá.
 
 Más detalles en `README.md`.
@@ -57,6 +57,14 @@ Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en 
 ### Versiones: preferir LTS
 
 - Usar versiones con soporte largo (LTS / LTSC) siempre que la herramienta las ofrezca. En .NET, solo versiones LTS; la del SDK se fija en `global.json`.
+
+### Usuarios y base de datos: PostgreSQL + EF Core + ASP.NET Core Identity
+
+- La base de datos es **PostgreSQL**, accedida con **Entity Framework Core** (`Npgsql.EntityFrameworkCore.PostgreSQL`) y migraciones en `apps/api/Data/Migrations`.
+- La gestión de usuarios, roles base y vínculos de cuentas externas (Google, en `AspNetUserLogins`) usa **ASP.NET Core Identity** (`Usuario : IdentityUser<Guid>` en `AppDbContext`), incluso si hoy el acceso es solo con Google y sin contraseñas. No reemplazarlo por una tabla propia fuera de Identity.
+- La sesión usa **cookies `HttpOnly`** gestionadas por la API (sin JWT para la web). En la API, las respuestas sin sesión o sin permiso devuelven `401` / `403`, nunca redirecciones HTML.
+- Toda cuenta nueva entra con el rol `estudiante` (`Roles.Estudiante`). La administración **por carrera** no usa roles globales de Identity: se guarda en la tabla `AdministradoresCarreras` (`UsuarioId`, `CarreraId`).
+- `dotnet-ef` está registrado como herramienta local en `dotnet-tools.json`. Para crear o aplicar migraciones usar `dotnet tool restore` y `dotnet ef ... --project apps/api`.
 
 ### Commits: Conventional Commits en español
 
