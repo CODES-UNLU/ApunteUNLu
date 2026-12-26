@@ -42,10 +42,28 @@ builder.Services.ConfigureApplicationCookie(options =>
     };
 });
 
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
+{
+    builder.Services.AddAuthentication()
+        .AddGoogle(options =>
+        {
+            options.ClientId = googleClientId;
+            options.ClientSecret = googleClientSecret;
+            options.CallbackPath = "/api/auth/google-callback";
+            options.SignInScheme = IdentityConstants.ExternalScheme;
+            options.SaveTokens = false;
+        });
+}
+
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // Azure App Service y Cloudflare terminan TLS antes de llegar a Kestrel.
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor |
+        ForwardedHeaders.XForwardedProto |
+        ForwardedHeaders.XForwardedHost;
+    // Azure App Service y Cloudflare terminan TLS y reescriben el host antes de llegar a Kestrel.
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });
