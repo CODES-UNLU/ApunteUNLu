@@ -12,11 +12,16 @@ export async function enviar<T>(metodo: 'POST' | 'PUT' | 'DELETE', ruta: string,
 	try {
 		const respuesta = await fetch(ruta, {
 			method: metodo,
-			headers: cuerpo && { 'Content-Type': 'application/json' },
-			body: cuerpo && JSON.stringify(cuerpo),
+			// Con archivos, el navegador arma el encabezado.
+			headers: cuerpo && !(cuerpo instanceof FormData) ? { 'Content-Type': 'application/json' } : undefined,
+			body: cuerpo instanceof FormData ? cuerpo : cuerpo && JSON.stringify(cuerpo),
 		});
-		if (respuesta.ok) return { datos: respuesta.status === 204 ? (null as T) : await respuesta.json() };
+		if (respuesta.ok) {
+			const texto = await respuesta.text();
+			return { datos: texto ? JSON.parse(texto) : (null as T) };
+		}
 		if (respuesta.status === 401 || respuesta.status === 403) return { error: 'Tu cuenta no tiene permiso para hacer esto.' };
+		if (respuesta.status === 413) return { error: 'Los archivos pesan demasiado.' };
 		// `detail` son mensajes nuestros, en español. Los errores de formato no lo traen.
 		const problema = await respuesta.json().catch(() => null);
 		return { error: problema?.detail ?? 'No pudimos guardar. Revisá los datos y probá de nuevo.' };

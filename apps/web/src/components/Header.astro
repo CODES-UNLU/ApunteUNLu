@@ -163,7 +163,7 @@ const esInicio = Astro.url.pathname === '/';
 		const contador = notificaciones.querySelector<HTMLElement>('[data-cantidad]')!;
 		contador.hidden = cantidad === 0;
 		contador.textContent = String(cantidad);
-		notificaciones.setAttribute('aria-label', cantidad === 0 ? 'Notificaciones' : `Notificaciones: ${cantidad} sin responder`);
+		notificaciones.setAttribute('aria-label', cantidad === 0 ? 'Notificaciones' : `Notificaciones: ${cantidad} pendientes`);
 	}
 	window.addEventListener('apuntes:notificaciones', (evento) => mostrarPendientes((evento as CustomEvent<number>).detail));
 
@@ -171,7 +171,7 @@ const esInicio = Astro.url.pathname === '/';
 		.then((usuario) => {
 			document.querySelector('#ingresar')?.toggleAttribute('hidden', !!usuario);
 			notificaciones.hidden = !usuario;
-			mostrarPendientes(usuario?.invitacionesPendientes ?? 0);
+			mostrarPendientes(usuario ? usuario.invitacionesPendientes + usuario.avisosMaterial + usuario.pedidosDeArchivos : 0);
 			cuenta.hidden = !usuario;
 			menu.querySelector('[data-email]')!.textContent = usuario?.email ?? '';
 		})

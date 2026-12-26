@@ -1,5 +1,5 @@
 ---
-// Por ahora las notificaciones son las invitaciones a centros de estudiantes.
+// Invitaciones a centros de estudiantes, decisiones sobre lo que subió el usuario y archivos que se pidieron.
 import Layout from '../layouts/Layout.astro';
 import Tarjeta from '../components/Tarjeta.astro';
 import TituloPagina from '../components/TituloPagina.astro';
@@ -16,6 +16,20 @@ const foco =
 		</Tarjeta>
 		<ul id="lista-notificaciones" class="grid gap-4 empty:hidden"></ul>
 	</div>
+
+	<template id="plantilla-aviso">
+		<li>
+			<Tarjeta>
+				<h2 class="text-lg font-bold break-words"></h2>
+				<p data-fecha class="mt-1 text-sm text-neutral-600 dark:text-neutral-400"></p>
+				<p data-texto class="mt-3 max-w-prose leading-relaxed break-words whitespace-pre-line"></p>
+				<a
+					hidden
+					class={`mt-2 inline-flex min-h-11 items-center font-medium text-brand-700 underline underline-offset-4 dark:text-brand-300 [&[hidden]]:hidden ${foco}`}
+				></a>
+			</Tarjeta>
+		</li>
+	</template>
 
 	<template id="plantilla-invitacion">
 		<li>
@@ -54,8 +68,10 @@ const foco =
 </Layout>
 
 <script>
-	import type { Invitacion } from '@apunteunlu/shared';
+	import type { Aporte, Invitacion, PedidoListo } from '@apunteunlu/shared';
 	import { clonar, enviar, obtener } from '../scripts/api';
+	import { direccionArchivo } from '../scripts/material';
+	import { obtenerUsuario } from '../scripts/sesion';
 
 	const estado = document.querySelector<HTMLElement>('#estado-notificaciones')!;
 	const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-invitacion')!;
@@ -66,13 +82,45 @@ const foco =
 		miembro: 'a sumarte como miembro',
 	};
 	let pendientes = 0;
+	let avisos = 0;
+	/** Archivos que tiene que devolver la administración general. */
+	let pedidos = 0;
 
 	function mostrarCantidad() {
 		estado.textContent =
 			pendientes === 0
 				? 'No tenés notificaciones pendientes.'
 				: `Tenés ${pendientes} ${pendientes === 1 ? 'invitación' : 'invitaciones'} sin responder.`;
-		window.dispatchEvent(new CustomEvent('apuntes:notificaciones', { detail: pendientes }));
+		if (avisos + pedidos > 0)
+			estado.textContent = pendientes === 0 ? 'Hay novedades sobre el material.' : `${estado.textContent} También hay novedades sobre el material.`;
+		window.dispatchEvent(new CustomEvent('apuntes:notificaciones', { detail: pendientes + pedidos }));
+	}
+
+	function crearAviso(titulo: string, texto: string, enlace?: { texto: string; href: string; aparte?: boolean }) {
+		const tarjeta = clonar<HTMLElement>(document.querySelector<HTMLTemplateElement>('#plantilla-aviso')!);
+		tarjeta.querySelector('h2')!.textContent = titulo;
+		tarjeta.querySelector('[data-texto]')!.textContent = texto;
+		if (enlace) {
+			const ir = tarjeta.querySelector('a')!;
+			ir.hidden = false;
+			ir.href = enlace.href;
+			ir.textContent = enlace.texto;
+			if (enlace.aparte) Object.assign(ir, { target: '_blank', rel: 'noopener' });
+		}
+		return tarjeta;
+	}
+
+	function crearDecision(aporte: Aporte) {
+		const materia = aporte.materia ?? aporte.carrera;
+		const aprobado = aporte.estado === 'aprobado';
+		const tarjeta = crearAviso(
+			aprobado ? `Se publicó lo que subiste de ${materia}` : `No se aceptó lo que subiste de ${materia}`,
+			aprobado
+				? `Ya se puede ver como «${aporte.titulo}». ¡Gracias por compartirlo!`
+				: `Motivo: ${aporte.motivoRechazo}`,
+		);
+		tarjeta.querySelector('[data-fecha]')!.textContent = fecha.format(new Date(aporte.decididoEn!));
+		return tarjeta;
 	}
 
 	function crearTarjeta(invitacion: Invitacion) {
@@ -117,10 +165,39 @@ const foco =
 	}
 
 	try {
-		const invitaciones = await obtener<Invitacion[]>('/api/invitaciones');
+		const [invitaciones, aportes, listos, usuario] = await Promise.all([
+			obtener<Invitacion[]>('/api/invitaciones'),
+			obtener<Aporte[]>('/api/material/mios'),
+			obtener<PedidoListo[]>('/api/material/pedidos/listos'),
+			obtenerUsuario(),
+		]);
+		const nuevos = aportes.filter((aporte) => !aporte.avisoVisto);
+		avisos = nuevos.length + listos.length;
+		pedidos = usuario?.pedidosDeArchivos ?? 0;
 		pendientes = invitaciones.length;
-		document.querySelector('#lista-notificaciones')!.replaceChildren(...invitaciones.map(crearTarjeta));
+		document.querySelector('#lista-notificaciones')!.replaceChildren(
+			...invitaciones.map(crearTarjeta),
+			...(pedidos > 0
+				? [
+						crearAviso(
+							pedidos === 1 ? 'Pidieron un archivo' : `Pidieron ${pedidos} archivos`,
+							'Es material archivado: para que se abra completo, hay que volver a subirlo.',
+							{ texto: 'Ver los pedidos', href: '/revision?ver=pedidos' },
+						),
+					]
+				: []),
+			...listos.map(({ id, titulo }) =>
+				crearAviso('Ya podés abrir el archivo que pediste', `«${titulo}» volvió a estar completo.`, {
+					texto: 'Abrir el archivo',
+					href: direccionArchivo(id),
+					aparte: true,
+				}),
+			),
+			...nuevos.map(crearDecision),
+		);
 		mostrarCantidad();
+		// Si falla, los avisos vuelven a aparecer la próxima vez.
+		if (avisos > 0) await enviar('POST', '/api/material/avisos/vistos', [...nuevos, ...listos].map(({ id }) => id));
 	} catch {
 		estado.textContent = 'No pudimos cargar tus notificaciones. Recargá la página para probar de nuevo.';
 	}

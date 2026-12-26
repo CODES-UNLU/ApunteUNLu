@@ -48,5 +48,9 @@ export async function cerrarSesion() {
 export const centrosQueConduce = (usuario: UsuarioActual | null) =>
 	usuario?.centros.filter((centro) => centro.cargo !== 'miembro') ?? [];
 
+/** Puede revisar el material de alguna carrera. Sólo decide qué mostrar. */
+export const puedeRevisar = (usuario: UsuarioActual | null) =>
+	esAdministrador(usuario) || (usuario?.carrerasAdministradas.length ?? 0) > 0;
+
 /** Sólo decide qué mostrar: los permisos los controla la API. */
 export const esAdministrador = (usuario: UsuarioActual | null) => !!usuario?.roles.includes('administrador');

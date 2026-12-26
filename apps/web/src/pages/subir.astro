@@ -4,20 +4,21 @@ import AvisoDatosPersonales from '../components/AvisoDatosPersonales.astro';
 import Tarjeta from '../components/Tarjeta.astro';
 import TituloPagina from '../components/TituloPagina.astro';
 import TituloSeccion from '../components/TituloSeccion.astro';
+import { boton, campo, lista, nota } from '../components/panel/estilos';
 
 // Circuito de un aporte: primero lo revisa el centro de estudiantes de la carrera, después se publica.
 const pasos = [
 	{
-		titulo: 'Elegí la carrera y la materia',
-		descripcion: 'Indicá de qué carrera y materia es, y si es un apunte o resumen, un parcial o un final.',
+		titulo: 'Subí el archivo',
+		descripcion: 'Elegí la carrera, el plan y la materia. Nada más: si es un apunte, un parcial o un final lo completa quien lo revisa.',
 	},
 	{
 		titulo: 'El centro de estudiantes lo revisa',
-		descripcion: 'Nada se publica directamente. Si tiene datos personales, se puede rechazar o demorar hasta censurarlos.',
+		descripcion: 'Nada se publica directamente. Si tiene datos personales, se puede rechazar. El resultado te llega a tus notificaciones.',
 	},
 	{
 		titulo: 'Queda publicado',
-		descripcion: 'Una vez aprobado, lo ven los estudiantes de la materia, ordenado con el resto del material.',
+		descripcion: 'Una vez aprobado, se ve en su materia y en las equivalentes de los otros planes.',
 	},
 ];
 
@@ -54,12 +55,68 @@ const antiguedad = [
 				Antes de publicarse, todo aporte lo revisa el centro de estudiantes de la carrera. Solo se puede subir material de
 				las carreras que ya tienen un centro a cargo.
 			</p>
-			<p class="mt-4 max-w-prose rounded-md border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-neutral-700 dark:bg-neutral-800">
-				Próximamente: el formulario para compartir apuntes, parciales y finales.
-			</p>
 		</Tarjeta>
 
 		<AvisoDatosPersonales />
+
+		<Tarjeta>
+			<TituloSeccion>Elegí el archivo</TituloSeccion>
+			<p id="estado-subir" role="status" class="mt-4 max-w-prose leading-relaxed empty:hidden">Cargando las carreras…</p>
+			<form id="subir" hidden class="mt-4 grid gap-4 sm:grid-cols-2">
+				<label>
+					Carrera
+					<select name="carreraId" required class={campo}></select>
+				</label>
+				<label>
+					Plan
+					<select name="planNumero" required class={campo}></select>
+				</label>
+				<label class="sm:col-span-2">
+					Materia
+					<select name="materiaCodigo" required class={campo}></select>
+				</label>
+				<label class="sm:col-span-2">
+					Un PDF, Word, PowerPoint o LaTeX, o las fotos de todas las hojas
+					<input
+						type="file"
+						name="archivos"
+						required
+						multiple
+						accept=".pdf,.docx,.pptx,.tex,.zip,.bib,.sty,.cls,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/jpeg,image/png,image/webp"
+						class={`${campo} py-2 file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-brand-700 file:px-3 file:py-1 file:text-white`}
+					/>
+					<span class={`mt-1 block ${nota}`}>
+						Hasta 25 MB o 40 fotos. Todo se publica como PDF: las fotos se unen en uno, y el Word (.docx), el PowerPoint (.pptx) y el LaTeX se convierten. Si tu LaTeX tiene carpetas, subí el .zip del proyecto.
+					</span>
+				</label>
+				<div class="sm:col-span-2" id="conversion" hidden>
+					<p role="status" class="break-words"></p>
+					<a
+						target="_blank"
+						rel="noopener"
+						hidden
+						class="inline-flex min-h-11 items-center font-medium text-brand-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-brand-300 dark:focus-visible:outline-brand-300 [&[hidden]]:hidden"
+					>
+						Ver cómo quedó el PDF
+					</a>
+				</div>
+				<div class="sm:col-span-2" id="orden-fotos" hidden>
+					<p>Orden de las páginas</p>
+					<ol class="mt-1 list-decimal space-y-1 pl-6 break-words"></ol>
+				</div>
+				<div class="sm:col-span-2">
+					<button class={boton}>Subir</button>
+					<p data-resultado role="status" class="mt-2 empty:hidden"></p>
+				</div>
+			</form>
+		</Tarjeta>
+
+		<div id="mis-aportes" hidden>
+			<Tarjeta>
+				<TituloSeccion>Lo que subiste</TituloSeccion>
+				<ul class={lista}></ul>
+			</Tarjeta>
+		</div>
 
 		<!-- Circuito: lista numerada porque son pasos en orden -->
 		<Tarjeta>
@@ -108,4 +165,186 @@ const antiguedad = [
 			</dl>
 		</Tarjeta>
 	</div>
+
+	<template id="plantilla-aporte">
+		<li class="py-3">
+			<p data-nombre class="font-medium break-words"></p>
+			<p data-estado class={nota}></p>
+			<p data-motivo class="mt-1 max-w-prose break-words whitespace-pre-line empty:hidden"></p>
+		</li>
+	</template>
 </Layout>
+
+<script>
+	import type { Conversion } from '../scripts/material';
+	import type { Aporte, CarreraListada } from '@apunteunlu/shared';
+	import { clonar, enviar, obtener } from '../scripts/api';
+	import { achicarFoto, convertirAPdf, esDeOffice, esDeOfficeViejo, esLatex } from '../scripts/material';
+	import { nombreMateria, obtenerPlanes } from '../scripts/planes';
+	import { obtenerUsuario } from '../scripts/sesion';
+
+	const MAXIMO = 25 * 1024 * 1024;
+	const estado = document.querySelector<HTMLElement>('#estado-subir')!;
+	const formulario = document.querySelector<HTMLFormElement>('#subir')!;
+	const elegir = (nombre: string) => formulario.querySelector<HTMLSelectElement>(`select[name="${nombre}"]`)!;
+	const [carrera, plan, materia] = [elegir('carreraId'), elegir('planNumero'), elegir('materiaCodigo')];
+	const archivos = formulario.querySelector<HTMLInputElement>('input[type="file"]')!;
+	const orden = document.querySelector<HTMLElement>('#orden-fotos')!;
+	const conversion = document.querySelector<HTMLElement>('#conversion')!;
+	const avance = conversion.querySelector('p')!;
+	const verPdf = conversion.querySelector('a')!;
+	/** PDF de lo elegido, si hubo que convertirlo. */
+	let convertido: Blob | null = null;
+	let eleccion = 0;
+	const boton = formulario.querySelector('button')!;
+	const resultado = formulario.querySelector<HTMLElement>('[data-resultado]')!;
+	const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' });
+	const estados = { pendiente: 'Esperando revisión', aprobado: 'Publicado', rechazado: 'No se aceptó' };
+
+	let carreras: CarreraListada[] = [];
+	let planesCursados: Record<string, string> = {};
+
+	function cargarPlanes() {
+		const elegida = carreras.find(({ id }) => id === carrera.value)!;
+		plan.replaceChildren(
+			...elegida.planes.map(({ numero, vigente }) => new Option(vigente ? `${numero} (vigente)` : numero, numero)),
+		);
+		const cursado = planesCursados[elegida.id];
+		if (cursado && elegida.planes.some(({ numero }) => numero === cursado)) plan.value = cursado;
+	}
+
+	async function cargarMaterias() {
+		const [carreraElegida, planElegido] = [carrera.value, plan.value];
+		materia.replaceChildren(new Option('Cargando…', ''));
+		try {
+			const planes = await obtenerPlanes(carreraElegida);
+			// Se eligió otra mientras cargaba.
+			if (carrera.value !== carreraElegida || plan.value !== planElegido) return;
+			const materias = planes.find((uno) => uno.plan === planElegido)?.materias ?? [];
+			materia.replaceChildren(
+				new Option('Elegí la materia', ''),
+				...materias.map((una) => new Option(nombreMateria(una), una.codigo)),
+			);
+		} catch {
+			materia.replaceChildren(new Option('No pudimos cargar las materias', ''));
+		}
+	}
+
+	carrera.addEventListener('change', () => {
+		cargarPlanes();
+		void cargarMaterias();
+	});
+	plan.addEventListener('change', cargarMaterias);
+
+	/** Convierte al elegir el archivo, para poder ver el resultado antes de subirlo. */
+	async function prepararConversion(elegidos: File[]) {
+		const esta = ++eleccion;
+		convertido = null;
+		URL.revokeObjectURL(verPdf.href);
+		verPdf.removeAttribute('href');
+		verPdf.hidden = true;
+		boton.disabled = false;
+		conversion.hidden = !elegidos.some((uno) => esDeOffice(uno) || esDeOfficeViejo(uno) || esLatex(uno));
+		if (conversion.hidden) return;
+		const latex = elegidos.some(esLatex);
+		if (elegidos.some(esDeOfficeViejo)) {
+			avance.textContent = 'Los archivos .doc y .ppt no se pueden convertir bien. Guardalo como .docx, .pptx o PDF y elegilo de nuevo.';
+		} else if (elegidos.length > 1 && (!latex || elegidos.some(esDeOffice))) {
+			avance.textContent = 'Subí el Word o el PowerPoint solo, sin otros archivos.';
+		} else {
+			avance.textContent = latex
+				? 'Convirtiendo a PDF… La primera vez descarga unos 30 MB.'
+				: 'Convirtiendo a PDF… Puede tardar un poco.';
+			boton.disabled = true;
+			const { pdf, aviso, error } = await convertirAPdf(elegidos).catch((): Conversion => ({}));
+			if (esta !== eleccion) return; // Se eligió otro archivo mientras convertía.
+			boton.disabled = false;
+			if (pdf) {
+				convertido = new Blob([pdf as BlobPart], { type: 'application/pdf' });
+				avance.textContent = `${aviso ?? 'Listo, es un PDF.'} Revisalo: algún detalle puede cambiar. Si no quedó bien, guardalo como PDF desde tu programa y subí ese.`;
+				verPdf.href = URL.createObjectURL(convertido);
+				verPdf.hidden = false;
+			} else {
+				avance.textContent = error
+					? `${error} Corregilo, o subí el PDF.`
+					: 'No pudimos convertirlo. Revisá tu conexión y elegilo de nuevo, o guardalo como PDF y subí ese.';
+			}
+		}
+	}
+
+	archivos.addEventListener('change', () => {
+		const elegidos = [...archivos.files!];
+		resultado.textContent = '';
+		void prepararConversion(elegidos);
+		orden.hidden = elegidos.length < 2 || !conversion.hidden;
+		orden.querySelector('ol')!.replaceChildren(
+			...elegidos.map(({ name }) => Object.assign(document.createElement('li'), { textContent: name })),
+		);
+	});
+
+	async function listarAportes() {
+		const aportes = await obtener<Aporte[]>('/api/material/mios');
+		const contenedor = document.querySelector<HTMLElement>('#mis-aportes')!;
+		contenedor.hidden = aportes.length === 0;
+		contenedor.querySelector('ul')!.replaceChildren(
+			...aportes.map((aporte) => {
+				const fila = clonar<HTMLElement>(document.querySelector<HTMLTemplateElement>('#plantilla-aporte')!);
+				fila.querySelector('[data-nombre]')!.textContent = [aporte.titulo, aporte.materia ?? aporte.carrera].filter(Boolean).join(' · ');
+				fila.querySelector('[data-estado]')!.textContent = `${estados[aporte.estado]} · Subido el ${fecha.format(new Date(aporte.subidoEn))}`;
+				fila.querySelector('[data-motivo]')!.textContent = aporte.motivoRechazo ? `Motivo: ${aporte.motivoRechazo}` : '';
+				return fila;
+			}),
+		);
+	}
+
+	formulario.addEventListener('submit', async (evento) => {
+		evento.preventDefault();
+		// El aviso de la conversión ya dice qué hacer.
+		if (!conversion.hidden && !convertido) return;
+		boton.disabled = true;
+		resultado.textContent = 'Subiendo… No cierres esta página.';
+		try {
+			const datos = new FormData();
+			for (const campo of [carrera, plan, materia]) datos.append(campo.name, campo.value);
+			let total = 0;
+			for (const archivo of convertido ? [convertido] : archivos.files!) {
+				const listo = archivo instanceof File && archivo.type.startsWith('image/') ? await achicarFoto(archivo) : archivo;
+				total += listo.size;
+				// Sin el nombre original, que puede tener datos personales.
+				datos.append('archivos', listo, 'archivo');
+			}
+			if (total > MAXIMO) {
+				resultado.textContent = 'Los archivos pesan más de 25 MB en total. Subilos en partes.';
+				return;
+			}
+			const { error } = await enviar('POST', '/api/material', datos);
+			resultado.textContent = error ?? 'Listo. Te avisamos en tus notificaciones cuando el centro lo revise.';
+			if (error) return;
+			archivos.value = '';
+			void prepararConversion([]);
+			orden.hidden = true;
+			await listarAportes().catch(() => {});
+		} finally {
+			boton.disabled = false;
+		}
+	});
+
+	try {
+		const [usuario, todas] = await Promise.all([obtenerUsuario(), obtener<CarreraListada[]>('/api/carreras')]);
+		carreras = todas.filter(({ centros, planes }) => centros.length > 0 && planes.length > 0);
+		if (!usuario || carreras.length === 0) {
+			estado.textContent = 'Por ahora no hay carreras abiertas para subir material.';
+		} else {
+			planesCursados = usuario.planesCursados;
+			carrera.replaceChildren(...carreras.map(({ id, nombre }) => new Option(nombre, id)));
+			const cursada = carreras.find(({ id }) => usuario.carrerasCursadas.includes(id));
+			if (cursada) carrera.value = cursada.id;
+			cargarPlanes();
+			formulario.hidden = false;
+			estado.textContent = '';
+			await Promise.all([cargarMaterias(), listarAportes()]);
+		}
+	} catch {
+		estado.textContent = 'No pudimos cargar todo. Recargá la página para probar de nuevo.';
+	}
+</script>
