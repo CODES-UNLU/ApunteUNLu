@@ -214,6 +214,10 @@ namespace Api.Data.Migrations
                     b.Property<int?>("HorasTotales")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Icono")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -298,12 +302,12 @@ namespace Api.Data.Migrations
                     b.Property<long>("Tamano")
                         .HasColumnType("bigint");
 
+                    b.Property<bool>("TieneMiniatura")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Tipo")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
-
-                    b.Property<bool>("TieneMiniatura")
-                        .HasColumnType("boolean");
 
                     b.Property<string>("Titulo")
                         .HasMaxLength(120)

@@ -1,6 +1,6 @@
 Convertí el plan de estudios de una carrera de la UNLu a un JSON. Al final de este mensaje pego el HTML (o el texto) de la página oficial del plan.
 
-Respondé solo con el JSON, sin explicaciones ni bloque de código. Copiá los datos tal como están en la página: no inventes, no completes de memoria y no saltees materias.
+Respondé solo con el JSON, sin explicaciones ni bloque de código. Copiá los datos tal como están en la página: no inventes, no completes de memoria y no saltees materias. El único dato que elegís vos es "icono".
 
 Formato:
 
@@ -19,7 +19,8 @@ Formato:
       "horasTotales": 96,
       "correlativas": ["11271"],
       "requisito": null,
-      "codigoInterno": false
+      "codigoInterno": false,
+      "icono": "braces"
     }
   ]
 }
@@ -40,10 +41,11 @@ Datos de cada materia, en el mismo orden que la tabla y sumando todas las tablas
 - "horasSemanales" y "horasTotales": números enteros. Si hay un guion o está vacío, null. Nunca 0.
 - "correlativas": lista con los códigos que figuran en esa fila. Tienen que ser materias de este mismo plan. Si no tiene, [].
 - "requisito": si la correlatividad no es un código sino una condición, como "IX cuatrimestre regular" o "Todas las actividades académicas", va acá como texto y no se traduce a códigos. Si remite a una nota, resumí lo que dice la nota. Si no hay, null.
+- "icono": el nombre de un ícono de Lucide (https://lucide.dev/icons) que represente el tema de la materia, en minúsculas y con guiones, tal como figura ahí. Por ejemplo: "database" para bases de datos, "flask-conical" para química, "scale" para derecho, "languages" para idiomas, "sprout" para cultivos. Pensá en lo que se estudia y no en una palabra suelta del nombre. Tratá de no repetirlo entre materias distintas; las que son continuación (I y II) pueden compartirlo. Usá solo nombres que estés seguro de que existen hoy en Lucide, no los de otras bibliotecas ni nombres viejos. Si dudás, poné "book-open".
 
 No agregues otros campos. En particular, no pongas "equivalencias" ni "aclaracionEquivalencias": esa información no está en la página.
 
-Antes de responder, revisá que estén todas las filas de todas las tablas, que ningún código se repita y que cada correlativa exista en el plan.
+Antes de responder, revisá que estén todas las filas de todas las tablas, que ningún código se repita que cada correlativa exista en el plan y que todas las materias tengan ícono.
 
 Página del plan:
 

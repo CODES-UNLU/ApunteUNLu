@@ -84,6 +84,22 @@ public class MaterialController(
         return listado;
     }
 
+    /// <summary>
+    /// Cuánto material publicado tiene cada materia de la carrera, por código. No suma el de las equivalentes y no
+    /// incluye las que no tienen nada.
+    /// </summary>
+    [HttpGet("cantidades")]
+    public Task<Dictionary<string, int>> ContarPorMateria(
+        [FromQuery] string carreraId, CancellationToken cancellationToken) =>
+        dbContext.Materiales
+            .Where(m => m.Estado == EstadosMaterial.Aprobado
+                && m.CarreraId == carreraId
+                && m.Carrera.Activa
+                && m.Carrera.Centros.Any(c => c.Activo))
+            .GroupBy(m => m.MateriaCodigo)
+            .Select(g => new { g.Key, Cantidad = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Cantidad, cancellationToken);
+
     private async Task<string?> EnlazarMiniatura(Guid id, CancellationToken cancellationToken)
     {
         if (almacenes.Publicados is not { } publicados)

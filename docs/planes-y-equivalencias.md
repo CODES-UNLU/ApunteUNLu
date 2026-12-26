@@ -33,6 +33,12 @@ Los campos están explicados en [`prompt-plan.md`](prompt-plan.md). Hay dos más
 - `equivalencias`: códigos del **plan anterior** (`planAnterior`). Si falta, se conservan las que ya tenía esa materia; con `[]` se borran.
 - `aclaracionEquivalencias`: texto para lo que una lista de códigos no puede decir, como alternativas de planes más viejos. Si falta, se conserva la que ya tenía; con `""` se borra.
 
+El campo `icono` lo elige la IA y se ve en la tarjeta de la materia:
+
+- Es el nombre de un ícono de [Lucide](https://lucide.dev/icons), como `database`. Si falta, se conserva el que ya tenía esa materia; si no tenía, se ve un libro.
+- El panel controla que exista en la versión de Lucide del sitio y, si no, no carga el plan. La API solo controla el formato.
+- El sitio publica cada ícono en `/iconos/<nombre>.svg`. Al actualizar `@lucide/astro`, revisar que no se haya renombrado ninguno de los que están en uso.
+
 ## Reglas de las equivalencias
 
 - Van **solo del plan anterior al nuevo**, nunca al revés: lo aprobado en el 17.13 vale en el 17.14. Se guardan en la materia del plan nuevo.

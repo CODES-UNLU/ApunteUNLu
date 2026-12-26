@@ -14,6 +14,9 @@ public class MateriaPlan
 
     public string Nombre { get; set; } = string.Empty;
 
+    /// <summary>Nombre de un ícono de Lucide, como <c>database</c>. Vacío muestra un libro.</summary>
+    public string? Icono { get; set; }
+
     /// <summary>Vacío si el plan no le fija un año, como la tesina.</summary>
     public int? Anio { get; set; }
 

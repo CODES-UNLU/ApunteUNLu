@@ -103,6 +103,7 @@ public class PlanesController(AppDbContext dbContext) : ControllerBase
                 AclaracionEquivalencias = m.AclaracionEquivalencias is null
                     ? previas.GetValueOrDefault(m.Codigo!)?.AclaracionEquivalencias
                     : string.IsNullOrWhiteSpace(m.AclaracionEquivalencias) ? null : m.AclaracionEquivalencias.Trim(),
+                Icono = m.Icono ?? previas.GetValueOrDefault(m.Codigo!)?.Icono,
             }).ToList(),
         };
 
@@ -185,5 +186,6 @@ public class PlanesController(AppDbContext dbContext) : ControllerBase
         plan.Numero, plan.Vigente, plan.PlanAnterior, plan.Fuente,
         plan.Materias.Select(m => new MateriaPlanDto(
             m.Codigo, m.Nombre, m.Anio, m.Cuatrimestre, m.HorasSemanales, m.HorasTotales,
-            m.Correlativas, m.Requisito, m.CodigoInterno, m.Equivalencias, m.AclaracionEquivalencias)).ToList());
+            m.Correlativas, m.Requisito, m.CodigoInterno, m.Equivalencias, m.AclaracionEquivalencias,
+            m.Icono)).ToList());
 }

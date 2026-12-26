@@ -4,6 +4,7 @@ import Buscador from './Buscador.astro';
 import Filtro from './Filtro.astro';
 import GrillaAulas from './GrillaAulas.astro';
 import TarjetaAula from './TarjetaAula.astro';
+import TituloSeccion from './TituloSeccion.astro';
 
 interface Props {
 	/** Identificador de la carrera. */
@@ -15,45 +16,79 @@ const { carrera } = Astro.props;
 
 <form id="filtros" data-carrera={carrera} class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap [&[hidden]]:hidden" role="search" hidden>
 	<Buscador etiqueta="Buscar materia por nombre o código" />
+	<Filtro etiqueta="Mostrar" nombre="ver">
+		<option value="">Con material</option>
+		<option value="todas">Todas</option>
+	</Filtro>
 	<Filtro etiqueta="Plan" nombre="plan" />
 	<Filtro etiqueta="Año" nombre="anio" />
+	<Filtro etiqueta="Cuatrimestre" nombre="cuatrimestre" />
 </form>
 
 <p id="cantidad" class="my-3 text-sm text-neutral-600 dark:text-neutral-400" aria-live="polite">Cargando las materias…</p>
 
-<GrillaAulas id="materias" />
+<div id="materias"></div>
 
-<template id="plantilla-materia"><TarjetaAula href="#" titulo="" detalle="" fondo="bg-anio-1" /></template>
+<button
+	id="ver-todas"
+	type="button"
+	hidden
+	class="mt-6 min-h-11 w-full cursor-pointer rounded-md border border-neutral-300 px-5 font-medium transition hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:w-auto dark:border-neutral-600 dark:hover:bg-neutral-800 dark:focus-visible:outline-brand-300"
+>
+	Ver también las que no tienen material
+</button>
+
+<!-- Una por cuatrimestre, separadas con una línea -->
+<template id="plantilla-seccion">
+	<section class="mt-8 border-t border-neutral-300 pt-6 first:mt-0 first:border-0 first:pt-0 dark:border-neutral-700">
+		<TituloSeccion><span data-titulo></span></TituloSeccion>
+		<div class="mt-4"><GrillaAulas /></div>
+	</section>
+</template>
+<template id="plantilla-materia"><TarjetaAula href="#" titulo="" detalle="" fondo="bg-anio-1" nivel="h3" /></template>
 
 <script>
-	import type { MateriaDePlan, Plan } from '@apunteunlu/shared';
-	import { clonar } from '../scripts/api';
+	import type { CantidadesMaterial, MateriaDePlan, Plan } from '@apunteunlu/shared';
+	import { clonar, obtener } from '../scripts/api';
 	import { coincide } from '../scripts/busqueda';
-	import { direccionMateria, fondoAnio, momento, nombreMateria, nombrePlan, obtenerPlanes } from '../scripts/planes';
+	import { ponerIcono } from '../scripts/iconos';
+	import { contarMaterial, direccionMateria, fondoAnio, momento, nombreMateria, nombrePlan, obtenerPlanes } from '../scripts/planes';
 	import { obtenerUsuario } from '../scripts/sesion';
 
 	const formulario = document.querySelector<HTMLFormElement>('#filtros')!;
 	const texto = formulario.querySelector<HTMLInputElement>('[name="texto"]')!;
-	const plan = formulario.querySelector<HTMLSelectElement>('[name="plan"]')!;
-	const anio = formulario.querySelector<HTMLSelectElement>('[name="anio"]')!;
+	const selector = (nombre: string) => formulario.querySelector<HTMLSelectElement>(`[name="${nombre}"]`)!;
+	const ver = selector('ver');
+	const plan = selector('plan');
+	const anio = selector('anio');
+	const cuatrimestre = selector('cuatrimestre');
 	const cantidad = document.querySelector<HTMLElement>('#cantidad')!;
-	const grilla = document.querySelector<HTMLElement>('#materias')!;
-	const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-materia')!;
+	const contenedor = document.querySelector<HTMLElement>('#materias')!;
+	const verTodas = document.querySelector<HTMLButtonElement>('#ver-todas')!;
+	const plantilla = (nombre: string) => document.querySelector<HTMLTemplateElement>(`#plantilla-${nombre}`)!;
 	const carrera = formulario.dataset.carrera!;
-	const SIN_ANIO = 'sin';
+	const SIN_FIJO = 'sin';
 	let planes: Plan[] = [];
-	let tarjetas: { materia: MateriaDePlan; elemento: HTMLElement }[] = [];
+	/** `null` si no se pudo averiguar: en ese caso se muestran todas. */
+	let cantidades: CantidadesMaterial | null = null;
+	let tarjetas: { materia: MateriaDePlan; material: number; elemento: HTMLElement }[] = [];
+
+	const contar = (numero: number, uno: string, varios: string) => `${numero} ${numero === 1 ? uno : varios}`;
 
 	function crearTarjeta(materia: MateriaDePlan) {
-		const elemento = clonar<HTMLElement>(plantilla);
+		const elemento = clonar<HTMLElement>(plantilla('materia'));
 		const enlace = elemento.querySelector('a')!;
+		const material = cantidades ? contarMaterial(planes, cantidades, materia.codigo) : 0;
 		enlace.href = direccionMateria(carrera, materia.codigo);
 		enlace.textContent = nombreMateria(materia);
-		elemento.querySelector('[data-detalle]')!.textContent = momento(materia);
+		if (cantidades)
+			elemento.querySelector('[data-detalle]')!.textContent =
+				material > 0 ? contar(material, 'archivo', 'archivos') : 'Todavía sin material';
+		if (materia.icono) ponerIcono(elemento.querySelector<SVGElement>('[data-dibujo]')!, materia.icono);
 		for (const parte of elemento.querySelectorAll('.bg-anio-1')) {
 			parte.classList.replace('bg-anio-1', fondoAnio(materia.anio));
 		}
-		return { materia, elemento };
+		return { materia, material, elemento };
 	}
 
 	/** El de la dirección; si no, el que cursa el estudiante; si no, el vigente. */
@@ -63,53 +98,122 @@ const { carrera } = Astro.props;
 		plan.value = pedidos.find((pedido) => planes.some((uno) => uno.plan === pedido))!;
 	}
 
+	/** Ofrece los números que haya, en orden, y conserva el elegido si sigue estando. */
+	function completar(filtro: HTMLSelectElement, numeros: (number | null)[], sinFijo: string) {
+		const elegido = filtro.value;
+		const opciones = [...new Set(numeros)].sort((a, b) => (a ?? 99) - (b ?? 99));
+		filtro.replaceChildren(
+			new Option('Todos', ''),
+			...opciones.map((uno) => (uno === null ? new Option(sinFijo, SIN_FIJO) : new Option(`${uno}.º`, String(uno)))),
+		);
+		filtro.value = [...filtro.options].some((opcion) => opcion.value === elegido) ? elegido : '';
+	}
+
+	const cumple = (filtro: HTMLSelectElement, numero: number | null) =>
+		!filtro.value || String(numero ?? SIN_FIJO) === filtro.value;
+
+	/** Los del año elegido, porque se cuentan desde el inicio de la carrera. */
+	function completarCuatrimestres() {
+		const delAnio = tarjetas.filter(({ materia }) => cumple(anio, materia.anio));
+		completar(cuatrimestre, delAnio.map(({ materia }) => materia.cuatrimestre), 'Sin fijo');
+	}
+
 	function mostrarPlan() {
 		const { materias } = planes.find((otro) => otro.plan === plan.value)!;
-		const anios = [...new Set(materias.map((materia) => materia.anio))].sort((a, b) => (a ?? 99) - (b ?? 99));
-		const elegido = anio.value;
-		anio.replaceChildren(
-			new Option('Todos', ''),
-			...anios.map((uno) => (uno === null ? new Option('Sin año fijo', SIN_ANIO) : new Option(`${uno}.º`, String(uno)))),
-		);
-		// Se conserva el año al cambiar de plan, si el otro plan lo tiene.
-		anio.value = [...anio.options].some((opcion) => opcion.value === elegido) ? elegido : '';
-		tarjetas = materias.map(crearTarjeta);
-		grilla.replaceChildren(...tarjetas.map(({ elemento }) => elemento));
+		tarjetas = materias
+			.map(crearTarjeta)
+			.sort(
+				({ materia: a }, { materia: b }) =>
+					(a.anio ?? 99) - (b.anio ?? 99) || (a.cuatrimestre ?? 99) - (b.cuatrimestre ?? 99),
+			);
+		completar(anio, materias.map((materia) => materia.anio), 'Sin año fijo');
+		completarCuatrimestres();
 		filtrar();
 	}
 
 	function filtrar() {
-		let visibles = 0;
-		for (const { materia, elemento } of tarjetas) {
-			const visible =
-				(!anio.value || String(materia.anio ?? SIN_ANIO) === anio.value) && coincide(nombreMateria(materia), texto.value);
-			elemento.hidden = !visible;
-			if (visible) visibles++;
+		const encontradas = tarjetas.filter(
+			({ materia }) =>
+				cumple(anio, materia.anio) &&
+				cumple(cuatrimestre, materia.cuatrimestre) &&
+				coincide(nombreMateria(materia), texto.value),
+		);
+		const visibles = ver.value ? encontradas : encontradas.filter(({ material }) => material > 0);
+		const ocultas = encontradas.length - visibles.length;
+
+		const secciones = new Map<string, typeof visibles>();
+		for (const tarjeta of visibles) {
+			const titulo = momento(tarjeta.materia);
+			secciones.set(titulo, [...(secciones.get(titulo) ?? []), tarjeta]);
 		}
-		cantidad.textContent =
-			visibles === 0
-				? 'No encontramos materias con esos filtros. Probá con otro nombre, plan o año.'
-				: `${visibles} ${visibles === 1 ? 'materia' : 'materias'}`;
+		contenedor.replaceChildren(
+			...[...secciones].map(([titulo, propias]) => {
+				const seccion = clonar<HTMLElement>(plantilla('seccion'));
+				seccion.querySelector('[data-titulo]')!.textContent = titulo;
+				seccion.querySelector('ul')!.replaceChildren(...propias.map(({ elemento }) => elemento));
+				return seccion;
+			}),
+		);
+
+		verTodas.hidden = ocultas === 0;
+		if (encontradas.length === 0)
+			cantidad.textContent = 'No encontramos materias con esos filtros. Probá con otro nombre, plan, año o cuatrimestre.';
+		else if (ver.value) cantidad.textContent = contar(visibles.length, 'materia', 'materias');
+		else
+			cantidad.textContent = [
+				visibles.length === 0
+					? 'Todavía no hay material en estas materias.'
+					: `${contar(visibles.length, 'materia', 'materias')} con material.`,
+				visibles.length > 0 && ocultas > 0 && `Hay ${ocultas} más sin material.`,
+			]
+				.filter(Boolean)
+				.join(' ');
+	}
+
+	/** Queda en la dirección: se mantiene al volver atrás y se puede guardar. */
+	function anotar(nombre: string, valor: string) {
+		const direccion = new URL(location.href);
+		if (valor) direccion.searchParams.set(nombre, valor);
+		else direccion.searchParams.delete(nombre);
+		history.replaceState(history.state, '', direccion);
 	}
 
 	plan.addEventListener('change', () => {
-		// El plan queda en la dirección: se mantiene al volver atrás, y quien cursa uno anterior puede guardarla.
-		const direccion = new URL(location.href);
-		direccion.searchParams.set('plan', plan.value);
-		history.replaceState(history.state, '', direccion);
+		anotar('plan', plan.value);
 		mostrarPlan();
 	});
+	ver.addEventListener('change', () => {
+		anotar('ver', ver.value);
+		filtrar();
+	});
+	verTodas.addEventListener('click', () => {
+		ver.value = 'todas';
+		ver.dispatchEvent(new Event('change'));
+		// El botón se oculta: el foco pasa al filtro que cambió.
+		ver.focus();
+	});
 	texto.addEventListener('input', filtrar);
-	anio.addEventListener('change', filtrar);
+	anio.addEventListener('change', () => {
+		completarCuatrimestres();
+		filtrar();
+	});
+	cuatrimestre.addEventListener('change', filtrar);
 	formulario.addEventListener('submit', (evento) => evento.preventDefault());
 
 	try {
-		planes = await obtenerPlanes(carrera);
+		[planes, cantidades] = await Promise.all([
+			obtenerPlanes(carrera),
+			obtener<CantidadesMaterial>(`/api/material/cantidades?carreraId=${encodeURIComponent(carrera)}`).catch(() => null),
+		]);
 		if (planes.length === 0) {
 			cantidad.textContent = 'Todavía no cargamos las materias de esta carrera.';
 		} else {
 			plan.replaceChildren(...planes.map((uno) => new Option(nombrePlan(uno), uno.plan)));
 			await elegirPlan();
+			if (!cantidades) {
+				ver.value = 'todas';
+				ver.closest('label')!.remove();
+			} else if (new URLSearchParams(location.search).get('ver') === 'todas') ver.value = 'todas';
 			formulario.hidden = false;
 			mostrarPlan();
 			window.addEventListener('apuntes:carreras-guardadas', async () => {

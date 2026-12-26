@@ -33,7 +33,7 @@ const secundario =
 		<label>
 			Archivo JSON
 			<input type="file" name="archivo" required accept=".json,application/json" class={`${campo} py-2`} />
-			<span class={`mt-1 block ${nota}`}>Si no trae equivalencias, se conservan las que ya estaban. Un plan vigente reemplaza como vigente al anterior.</span>
+			<span class={`mt-1 block ${nota}`}>Si no trae equivalencias o íconos, se conservan los que ya estaban. Un plan vigente reemplaza como vigente al anterior.</span>
 		</label>
 		<Guardar>Cargar plan</Guardar>
 	</form>
@@ -54,6 +54,7 @@ const secundario =
 <script>
 	import type { CarreraListada, Plan } from '@apunteunlu/shared';
 	import { clonar, enviar, enviarFormulario, obtener } from '../../scripts/api';
+	import { iconosInexistentes } from '../../scripts/iconos';
 	import { alCambiar, secciones } from '../../scripts/panel';
 	import { nombrePlan, obtenerPlanes } from '../../scripts/planes';
 
@@ -135,6 +136,22 @@ const secundario =
 			contenido = JSON.parse(await archivo.files![0].text());
 		} catch {
 			resultado.textContent = 'El archivo no es un JSON válido.';
+			return;
+		}
+		// El formato del resto lo controla la API, que no conoce los íconos.
+		const materias = (contenido as Partial<Plan> | null)?.materias;
+		const iconos = (Array.isArray(materias) ? materias : []).flatMap((materia) =>
+			typeof materia?.icono === 'string' ? materia.icono : [],
+		);
+		resultado.textContent = 'Comprobando los íconos…';
+		try {
+			const faltan = await iconosInexistentes(iconos);
+			if (faltan.length > 0) {
+				resultado.textContent = `Estos íconos no existen en Lucide: ${faltan.join(', ')}. Buscá otros en lucide.dev/icons y corregí el archivo.`;
+				return;
+			}
+		} catch {
+			resultado.textContent = 'No pudimos comprobar los íconos. Revisá tu conexión y probá de nuevo.';
 			return;
 		}
 		const plan = await enviarFormulario<Plan>(formulario, 'PUT', ruta(carrera), contenido);

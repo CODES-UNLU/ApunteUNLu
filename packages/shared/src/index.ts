@@ -126,7 +126,12 @@ export interface MateriaDePlan {
   equivalencias: string[];
   /** Alternativas de planes más viejos o casos que se evalúan aparte. */
   aclaracionEquivalencias: string | null;
+  /** Nombre de un ícono de Lucide, como `database`. */
+  icono: string | null;
 }
+
+/** Respuesta de `GET /api/material/cantidades`: material publicado por código de materia, sin las que no tienen. */
+export type CantidadesMaterial = Record<string, number>;
 
 export type TipoMaterial = 'apuntes' | 'parciales' | 'finales';
 export type EstadoMaterial = 'pendiente' | 'aprobado' | 'rechazado';
@@ -146,13 +151,13 @@ export interface MaterialPublicado {
   archivado: boolean;
   /** El usuario ya lo pidió. */
   pedido: boolean;
+  /** Enlace que vence a la imagen de la primera página. `null` si no tiene. */
+  miniatura: string | null;
 }
 
 /** Respuesta de `GET /api/material/pedidos` (`PedidoArchivoDto`). */
 export interface PedidoArchivo {
   id: string;
-  /** Enlace que vence a la imagen de la primera página. `null` si no tiene. */
-  miniatura: string | null;
   /** Nombre con el que está guardado en el archivo. */
   archivo: string;
   carrera: string;
@@ -209,6 +214,6 @@ export interface MaterialEnRevision {
   sePuedeRevertir: boolean;
   /** `false` si era un rechazo y el archivo ya se borró. */
   tieneArchivo: boolean;
-}
   /** Está publicado sin miniatura y se la puede crear. */
   faltaMiniatura: boolean;
+}

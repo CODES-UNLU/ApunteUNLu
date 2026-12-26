@@ -48,6 +48,7 @@ Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en 
 ### Íconos: Lucide
 
 - Usar siempre los íconos de `@lucide/astro`, importados de a uno: `import House from '@lucide/astro/icons/house'`. No dibujar SVG a mano ni sumar otra librería.
+- El ícono de cada materia está en la base (`MateriasPlanes.Icono`) y lo elige la IA en el JSON del plan. No escribirlos en el código: se ven con `ponerIcono` (`apps/web/src/scripts/iconos.ts`).
 - Son decorativos: el texto accesible va en el enlace o botón.
 
 ### Gestor de paquetes y runtime: Bun

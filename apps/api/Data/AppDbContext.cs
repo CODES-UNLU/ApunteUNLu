@@ -80,6 +80,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasKey(m => new { m.CarreraId, m.PlanNumero, m.Codigo });
             entity.Property(m => m.Codigo).HasMaxLength(ValidadorPlan.LargoCodigo);
             entity.Property(m => m.Nombre).HasMaxLength(ValidadorPlan.LargoNombre);
+            entity.Property(m => m.Icono).HasMaxLength(ValidadorPlan.LargoIcono);
             entity.Property(m => m.Requisito).HasMaxLength(ValidadorPlan.LargoRequisito);
             entity.Property(m => m.AclaracionEquivalencias).HasMaxLength(ValidadorPlan.LargoAclaracion);
 

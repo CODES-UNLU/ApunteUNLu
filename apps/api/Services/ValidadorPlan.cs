@@ -15,10 +15,14 @@ public static partial class ValidadorPlan
     public const int LargoRequisito = 300;
     public const int LargoAclaracion = 500;
     public const int LargoFuente = 300;
+    public const int LargoIcono = 60;
     private const int MaximoMaterias = 200;
 
     [GeneratedRegex(@"^[0-9A-Za-z]+([.-][0-9A-Za-z]+)*\z")]
     private static partial Regex Codigo();
+
+    [GeneratedRegex(@"^[a-z0-9]+(-[a-z0-9]+)*\z")]
+    private static partial Regex Icono();
 
     public static List<string> Validar(PlanDto plan)
     {
@@ -72,6 +76,10 @@ public static partial class ValidadorPlan
                 errores.Add($"{materia.Codigo}: el requisito es demasiado largo.");
             if (materia.AclaracionEquivalencias?.Length > LargoAclaracion)
                 errores.Add($"{materia.Codigo}: la aclaración de las equivalencias es demasiado larga.");
+
+            // Que exista en Lucide lo controla el panel, que tiene la biblioteca.
+            if (materia.Icono is not null && (materia.Icono.Length > LargoIcono || !Icono().IsMatch(materia.Icono)))
+                errores.Add($"{materia.Codigo}: el ícono no es válido. Va el nombre de Lucide, por ejemplo database.");
 
             foreach (var correlativa in materia.Correlativas ?? [])
             {

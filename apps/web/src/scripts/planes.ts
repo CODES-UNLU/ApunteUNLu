@@ -1,4 +1,4 @@
-import type { MateriaDePlan, Plan } from '@apunteunlu/shared';
+import type { CantidadesMaterial, MateriaDePlan, Plan } from '@apunteunlu/shared';
 import { obtener } from './api';
 
 /** Planes de una carrera, primero el vigente. */
@@ -22,6 +22,19 @@ export const momento = ({ anio, cuatrimestre }: MateriaDePlan) =>
 		: cuatrimestre === null
 			? `${anio}.º año`
 			: `${anio}.º año · ${cuatrimestre}.º cuatrimestre`;
+
+/**
+ * Cuánto material se ve en la página de una materia: el suyo y el de sus equivalentes, en los dos sentidos.
+ * Sigue la misma regla que `GET /api/material`.
+ */
+export function contarMaterial(planes: Plan[], cantidades: CantidadesMaterial, codigo: string) {
+	const codigos = new Set([codigo]);
+	for (const materia of planes.flatMap(({ materias }) => materias)) {
+		if (materia.codigo === codigo) for (const otro of materia.equivalencias) codigos.add(otro);
+		else if (materia.equivalencias.includes(codigo)) codigos.add(materia.codigo);
+	}
+	return [...codigos].reduce((total, uno) => total + (cantidades[uno] ?? 0), 0);
+}
 
 /** La página es una sola por código: si la materia está en dos planes, comparte el material. */
 export const direccionMateria = (carrera: string, codigo: string) =>
