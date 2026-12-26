@@ -9,6 +9,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<AdministradorCarrera> AdministradoresCarreras => Set<AdministradorCarrera>();
+    public DbSet<Carrera> Carreras => Set<Carrera>();
+    public DbSet<CarreraCursada> CarrerasCursadas => Set<CarreraCursada>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -18,6 +20,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.Property(u => u.CreadoEn)
                 .HasDefaultValueSql("now()");
+        });
+
+        builder.Entity<Carrera>(entity =>
+        {
+            entity.Property(c => c.Id).HasMaxLength(64);
+            entity.Property(c => c.Nombre).HasMaxLength(200);
+            entity.Property(c => c.Corto).HasMaxLength(60);
+            entity.Property(c => c.Tipo).HasMaxLength(60);
+        });
+
+        builder.Entity<CarreraCursada>(entity =>
+        {
+            entity.HasKey(cc => new { cc.UsuarioId, cc.CarreraId });
+
+            entity.HasOne(cc => cc.Usuario)
+                .WithMany(u => u.CarrerasCursadas)
+                .HasForeignKey(cc => cc.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(cc => cc.Carrera)
+                .WithMany()
+                .HasForeignKey(cc => cc.CarreraId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<AdministradorCarrera>(entity =>
@@ -35,6 +60,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany(u => u.CarrerasAdministradas)
                 .HasForeignKey(ac => ac.UsuarioId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(ac => ac.Carrera)
+                .WithMany()
+                .HasForeignKey(ac => ac.CarreraId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasIndex(ac => ac.CarreraId);
         });

@@ -86,6 +86,7 @@ import { VERSION_TERMINOS } from '../data/terminos';
 		}
 		raiz.classList.remove('sin-aceptar');
 		modal.close();
+		window.dispatchEvent(new CustomEvent('apuntes:terminos-aceptados'));
 	});
 
 	document.querySelector('#rechazar-terminos')!.addEventListener('click', () => {

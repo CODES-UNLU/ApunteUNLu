@@ -4,4 +4,5 @@ public record UsuarioActualDto(
     Guid Id,
     string Email,
     IReadOnlyList<string> Roles,
-    IReadOnlyList<string> CarrerasAdministradas);
+    IReadOnlyList<string> CarrerasAdministradas,
+    IReadOnlyList<string> CarrerasCursadas);

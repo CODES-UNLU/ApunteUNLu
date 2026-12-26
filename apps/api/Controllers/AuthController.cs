@@ -108,11 +108,49 @@ public class AuthController(
             .OrderBy(id => id)
             .ToListAsync(cancellationToken);
 
+        var cursadas = await dbContext.CarrerasCursadas
+            .Where(cc => cc.UsuarioId == usuario.Id)
+            .Select(cc => cc.CarreraId)
+            .OrderBy(id => id)
+            .ToListAsync(cancellationToken);
+
         return new UsuarioActualDto(
             usuario.Id,
             usuario.Email ?? string.Empty,
             roles.ToList(),
-            carreras);
+            carreras,
+            cursadas);
+    }
+
+    /// <summary>
+    /// Reemplaza las carreras que cursa el usuario autenticado.
+    /// </summary>
+    [Authorize]
+    [HttpPut("me/carreras")]
+    public async Task<IActionResult> GuardarCarrerasCursadas(
+        CarrerasCursadasDto datos, CancellationToken cancellationToken)
+    {
+        var usuario = await userManager.GetUserAsync(User);
+        if (usuario is null)
+            return Unauthorized();
+
+        var elegidas = datos.CarreraIds.Distinct().ToList();
+        var validas = await dbContext.Carreras
+            .CountAsync(c => c.Activa && elegidas.Contains(c.Id), cancellationToken);
+        if (validas != elegidas.Count)
+            return Problem("Alguna de las carreras ya no está disponible.", statusCode: StatusCodes.Status400BadRequest);
+
+        var actuales = await dbContext.CarrerasCursadas
+            .Where(cc => cc.UsuarioId == usuario.Id)
+            .ToListAsync(cancellationToken);
+
+        dbContext.CarrerasCursadas.RemoveRange(actuales.Where(cc => !elegidas.Contains(cc.CarreraId)));
+        dbContext.CarrerasCursadas.AddRange(elegidas
+            .Except(actuales.Select(cc => cc.CarreraId))
+            .Select(id => new CarreraCursada { UsuarioId = usuario.Id, CarreraId = id }));
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
     }
 
     /// <summary>

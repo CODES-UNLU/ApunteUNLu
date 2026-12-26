@@ -44,10 +44,15 @@ const listado = grupos
 							hidden={!carrera.centro}
 							data-estado={carrera.centro ? 'abierta' : 'cerrada'}
 							data-tipo={grupo.titulo}
+							data-carrera={carrera.id}
 						/>
 					))
 				}
 			</GrillaAulas>
+			<!-- Para las carreras que se agregan desde el panel y todavía no están en carreras.ts -->
+			<template id="plantilla-tarjeta">
+				<TarjetaAula titulo="" detalle="Esperando a su centro de estudiantes" data-estado="cerrada" />
+			</template>
 		</div>
 
 		<!-- Columna lateral, en el lugar de "Sucesos recientes" de las aulas. En celular va al final -->
@@ -75,11 +80,13 @@ const listado = grupos
 </Layout>
 
 <script>
+	import type { CarreraListada } from '@apunteunlu/shared';
 	import { coincide } from '../../scripts/busqueda';
 
 	const formulario = document.querySelector<HTMLFormElement>('#filtros')!;
 	const cantidad = document.querySelector<HTMLElement>('#cantidad')!;
-	const tarjetas = [...document.querySelectorAll<HTMLElement>('#carreras > li')];
+	const grilla = document.querySelector<HTMLElement>('#carreras')!;
+	let tarjetas = [...document.querySelectorAll<HTMLElement>('#carreras > li')];
 
 	function filtrar() {
 		const datos = new FormData(formulario);
@@ -107,4 +114,28 @@ const listado = grupos
 	formulario.addEventListener('submit', (evento) => evento.preventDefault());
 	window.addEventListener('pageshow', filtrar);
 	filtrar();
+
+	// El HTML trae el listado del código para que se vea enseguida. Acá se ajusta a lo que hay en la base.
+	try {
+		const respuesta = await fetch('/api/carreras');
+		if (!respuesta.ok) throw new Error();
+		const carreras: CarreraListada[] = await respuesta.json();
+		const porId = new Map(tarjetas.map((tarjeta) => [tarjeta.dataset.carrera, tarjeta]));
+		const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-tarjeta')!;
+
+		const actualizadas = carreras.map((carrera) => {
+			const tarjeta =
+				porId.get(carrera.id) ?? (plantilla.content.cloneNode(true) as DocumentFragment).querySelector('li')!;
+			tarjeta.dataset.tipo = carrera.tipo;
+			(tarjeta.querySelector('h2 a') ?? tarjeta.querySelector('h2')!).textContent = carrera.nombre;
+			return tarjeta;
+		});
+		tarjetas = actualizadas.sort(
+			(a, b) => Number(b.dataset.estado === 'abierta') - Number(a.dataset.estado === 'abierta'),
+		);
+		grilla.replaceChildren(...tarjetas);
+		filtrar();
+	} catch {
+		// Sin API queda el listado del código.
+	}
 </script>

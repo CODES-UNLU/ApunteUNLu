@@ -60,7 +60,29 @@ sudo pacman -S dotnet-sdk-10.0 aspnet-runtime-10.0 aspnet-targeting-pack-10.0
 
 ## 🔐 Inicio de sesión y roles
 
-Por ahora el sitio no tiene inicio de sesión ni base de datos: se quitó Supabase para pasar a otra arquitectura. Las reglas de acceso, los roles y el modelo de datos que tiene que respetar el reemplazo están en [`docs/logica-actual.md`](docs/logica-actual.md).
+El ingreso es obligatorio: sin sesión solo se ven `/ingresar` y `/terminos`. Se entra solo con Google, y la sesión la maneja la API con una cookie `HttpOnly`. Al entrar, un modal pide a cada estudiante las carreras que cursa.
+
+| Rol | Qué puede hacer |
+| :--- | :--- |
+| `estudiante` | Lo recibe toda cuenta nueva |
+| `administrador` | El rango más alto. Administra las carreras desde `/panel` |
+
+El rol `administrador` se asigna a mano en la base, a una cuenta que ya haya entrado alguna vez. Después, esa persona tiene que cerrar sesión y volver a entrar:
+
+```sql
+INSERT INTO "AspNetUserRoles" ("UserId", "RoleId")
+SELECT u."Id", r."Id" FROM "AspNetUsers" u, "AspNetRoles" r
+WHERE u."NormalizedEmail" = upper('persona@ejemplo.com') AND r."Name" = 'administrador';
+```
+
+Para entrar en desarrollo hacen falta credenciales propias de Google OAuth, con `http://localhost:4321/api/auth/google-callback` como dirección de retorno autorizada:
+
+```sh
+dotnet user-secrets set "Authentication:Google:ClientId" "<id>" --project apps/api
+dotnet user-secrets set "Authentication:Google:ClientSecret" "<secreto>" --project apps/api
+```
+
+Las reglas de la etapa anterior están en [`docs/logica-actual.md`](docs/logica-actual.md).
 
 ## 🧞 Comandos
 

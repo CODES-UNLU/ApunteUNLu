@@ -23,13 +23,16 @@ public class InitData(IServiceProvider serviceProvider) : IHostedService
         await context.Database.MigrateAsync(cancellationToken);
 
         var roleManager = servicios.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-        if (!await roleManager.RoleExistsAsync(Roles.Estudiante))
+        foreach (var rol in new[] { Roles.Estudiante, Roles.Administrador })
         {
-            var resultado = await roleManager.CreateAsync(new IdentityRole<Guid>(Roles.Estudiante));
+            if (await roleManager.RoleExistsAsync(rol))
+                continue;
+
+            var resultado = await roleManager.CreateAsync(new IdentityRole<Guid>(rol));
             if (!resultado.Succeeded)
             {
                 var errores = string.Join("; ", resultado.Errors.Select(e => e.Description));
-                throw new InvalidOperationException($"No se pudo crear el rol '{Roles.Estudiante}': {errores}");
+                throw new InvalidOperationException($"No se pudo crear el rol '{rol}': {errores}");
             }
         }
     }

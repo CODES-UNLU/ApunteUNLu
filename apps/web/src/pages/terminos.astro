@@ -6,7 +6,7 @@ import TituloPagina from '../components/TituloPagina.astro';
 ---
 
 <!-- Se puede leer sin haber aceptado: por eso no pide la aceptación -->
-<Layout title="Términos y condiciones · Apuntes" ubicacion="Términos y condiciones" pedirTerminos={false}>
+<Layout title="Términos y condiciones · Apuntes" ubicacion="Términos y condiciones" pedirTerminos={false} requiereSesion={false}>
 	<Tarjeta>
 		<TituloPagina>Términos y condiciones</TituloPagina>
 		<div class="mt-4"><TextoTerminos /></div>

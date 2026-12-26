@@ -1,0 +1,118 @@
+---
+// Única entrada al sitio. Misma disposición que el acceso de las Aulas Virtuales: en celular el ingreso va primero;
+// en escritorio, la presentación a la izquierda y el ingreso a la derecha.
+import LogIn from '@lucide/astro/icons/log-in';
+import Layout from '../layouts/Layout.astro';
+import AvisoNoOficial from '../components/AvisoNoOficial.astro';
+import Boton from '../components/Boton.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import { tipos } from '../data/tipos';
+---
+
+<Layout title="Ingresar · Apuntes" ubicacion="Ingresar" requiereSesion={false} navegacion={false}>
+	<div class="mx-auto max-w-5xl">
+		<Tarjeta>
+			<div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
+				<section aria-labelledby="titulo-ingreso" class="lg:order-last">
+					<h1 id="titulo-ingreso" class="font-display text-2xl font-bold">Ingresá a Apuntes</h1>
+					<p class="mt-2 leading-relaxed">Para ver y compartir material tenés que iniciar sesión con tu cuenta de Google.</p>
+					<p id="error-ingreso" role="alert" hidden class="mt-4 rounded-md bg-anio-5 px-4 py-3 font-medium text-white">
+						No pudimos iniciar sesión. Probá de nuevo.
+					</p>
+					<div
+						id="api-caida"
+						role="alert"
+						hidden
+						class="mt-4 rounded-md border border-l-4 border-neutral-300 border-l-anio-5 px-4 py-3 dark:border-neutral-700 dark:border-l-anio-5"
+					>
+						<p class="font-bold">El ingreso no está disponible</p>
+						<p class="mt-1 leading-relaxed">No pudimos conectarnos con el servidor. Esperá unos minutos y probá de nuevo.</p>
+						<button
+							type="button"
+							class="min-h-11 cursor-pointer font-medium text-brand-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-brand-300 dark:focus-visible:outline-brand-300"
+						>
+							Probar de nuevo
+						</button>
+					</div>
+					<a
+						id="continuar-google"
+						href="/api/auth/google"
+						class="mt-5 flex min-h-12 w-full items-center justify-center gap-2.5 rounded-md bg-linear-120 from-brand-700 to-brand-600 px-5 font-bold text-white transition hover:from-brand-800 hover:to-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+					>
+						<LogIn class="size-5" />
+						Continuar con Google
+					</a>
+					<p class="mt-4 text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
+						No recibimos tu contraseña. Si es la primera vez que entrás, la cuenta se crea sola.
+					</p>
+					<div class="mt-5 border-t border-neutral-200 pt-5 dark:border-neutral-700">
+						<Boton href="/terminos" variante="borde">Términos y condiciones</Boton>
+					</div>
+				</section>
+
+				<section aria-labelledby="titulo-presentacion">
+					<h2 id="titulo-presentacion" class="font-display text-3xl font-bold text-brand-700 lg:text-center dark:text-brand-300">
+						Apuntes
+					</h2>
+					<p class="mt-4 leading-relaxed">
+						Un espacio para compartir material entre estudiantes de la UNLu, ordenado por carrera y materia. Cada carrera la
+						administra su centro de estudiantes.
+					</p>
+					<ul class="mt-5 space-y-4">
+						{
+							tipos.map(({ icono: Dibujo, ...tipo }) => (
+								<li class="flex gap-3">
+									<Dibujo class="mt-0.5 size-6 text-brand-700 dark:text-brand-300" />
+									<div>
+										<h3 class="font-bold">{tipo.titulo}</h3>
+										<p class="leading-relaxed text-neutral-600 dark:text-neutral-400">{tipo.descripcion}</p>
+									</div>
+								</li>
+							))
+						}
+					</ul>
+					<div class="mt-6"><AvisoNoOficial /></div>
+				</section>
+			</div>
+		</Tarjeta>
+	</div>
+</Layout>
+
+<script>
+	import { obtenerUsuario } from '../scripts/sesion';
+
+	const parametros = new URLSearchParams(location.search);
+
+	/** Sólo rutas de este sitio, para que un enlace armado no lleve a otro lado después de entrar. */
+	function destinoSeguro() {
+		try {
+			const destino = new URL(parametros.get('volver') ?? '/', location.origin);
+			if (destino.origin === location.origin && destino.pathname !== '/ingresar' && !destino.pathname.startsWith('//')) {
+				return destino.pathname + destino.search + destino.hash;
+			}
+		} catch {
+			// Dirección inválida: va al inicio.
+		}
+		return '/';
+	}
+
+	const destino = destinoSeguro();
+	const continuar = document.querySelector<HTMLAnchorElement>('#continuar-google')!;
+	const caida = document.querySelector<HTMLElement>('#api-caida')!;
+	caida.querySelector('button')!.addEventListener('click', () => location.reload());
+	continuar.href = `/api/auth/google?volver=${encodeURIComponent(destino)}`;
+	document.querySelector<HTMLElement>('#error-ingreso')!.hidden = !parametros.has('error_sesion');
+
+	obtenerUsuario()
+		.then((usuario) => {
+			if (usuario) location.replace(destino);
+		})
+		.catch(() => {
+			// Sin API no se puede entrar. Un enlace no admite `disabled`: sin `href` no se puede seguir ni enfocar.
+			continuar.removeAttribute('href');
+			continuar.setAttribute('role', 'link');
+			continuar.setAttribute('aria-disabled', 'true');
+			document.querySelector<HTMLElement>('#error-ingreso')!.hidden = true;
+			caida.hidden = false;
+		});
+</script>

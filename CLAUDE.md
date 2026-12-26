@@ -4,7 +4,7 @@
 
 - Lo desarrolla el **CODES** (Centro Organizado de Estudiantes de Sistemas · UNLu).
 - El material se organiza por **carrera** y materia. Cada carrera la administra su **centro de estudiantes**, que elige si participa: sin centro a cargo, la carrera figura en el listado pero no se abre.
-- Hoy la única abierta es la **Licenciatura en Sistemas**, a cargo del CODES. El listado está en `apps/web/src/data/carreras.ts`; no agregar centros ni materias sin confirmación.
+- Hoy la única abierta es la **Licenciatura en Sistemas**, a cargo del CODES. El listado está en la base (tabla `Carreras`) y lo mantiene el rol `administrador` desde `/panel`; `apps/web/src/data/carreras.ts` conserva el ícono, el centro y las materias. No agregar centros ni materias sin confirmación.
 - La afiliación de un centro la pide **solo su presidencia o vicepresidencia**. A los estudiantes se les sugiere pedírselo a su centro, nunca escribir ellos la solicitud. Para acreditar identidad y cargo se pueden pedir sede, documento y legajo: solo para esa verificación, nunca se publican.
 - La plataforma es **solo para la UNLu** y se mantiene así. No generalizarla para otras universidades ni aceptar pull requests de ese estilo: quien quiera hacerlo usa un fork (Licencia MIT), a su cargo. No quitar ese aviso del `README.md`, `CONTRIBUTING.md`, el inicio ni los términos.
 - La interfaz y los textos visibles para el usuario van en **español**.
@@ -35,6 +35,7 @@ Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en 
 - El sitio se llama **Apuntes**. No mencionar a la UNLu en el nombre, el logo, los títulos (`<title>`, `h1`) ni la barra superior. `ApunteUNLu` queda solo como nombre técnico del repositorio y de los paquetes.
 - Todas las páginas tienen que mostrar que **no es un sitio oficial de la UNLu** (`AvisoNoOficial.astro`, incluido en el pie). No quitarlo ni achicarlo.
 - En la primera visita, un modal muestra ese aviso y los términos, y bloquea el sitio hasta que se aceptan. Toda página nueva usa `Layout.astro`, que ya lo incluye; solo `/terminos` queda exenta.
+- **El ingreso es obligatorio**, solo con Google, desde `/ingresar`. `Layout.astro` pide sesión en todas las páginas; solo `/ingresar` y `/terminos` se ven sin ella. Ese control es visual: todo material o dato que no sea público lo tiene que proteger la API.
 - El texto de los términos está en `TextoTerminos.astro`. Si cambia, actualizar la versión en `apps/web/src/data/terminos.ts` para volver a pedir la aceptación. Si se agregan cuentas, subida de archivos, analíticas u otros servicios que usen datos, hay que actualizar los términos en el mismo cambio.
 - Donde se suba material tiene que verse `AvisoDatosPersonales.astro`, **antes** del formulario: no se aceptan datos personales ni nada que identifique a alguien.
 - El sitio promete borrar los datos ocultos (metadatos) de los archivos. La subida de archivos **no se puede habilitar sin eso**: el servidor los elimina (autor, ubicación, etc.) antes de publicar, y si falla, el archivo no se publica.
@@ -63,7 +64,7 @@ Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en 
 - La base de datos es **PostgreSQL**, accedida con **Entity Framework Core** (`Npgsql.EntityFrameworkCore.PostgreSQL`) y migraciones en `apps/api/Data/Migrations`.
 - La gestión de usuarios, roles base y vínculos de cuentas externas (Google, en `AspNetUserLogins`) usa **ASP.NET Core Identity** (`Usuario : IdentityUser<Guid>` en `AppDbContext`), incluso si hoy el acceso es solo con Google y sin contraseñas. No reemplazarlo por una tabla propia fuera de Identity.
 - La sesión usa **cookies `HttpOnly`** gestionadas por la API (sin JWT para la web). En la API, las respuestas sin sesión o sin permiso devuelven `401` / `403`, nunca redirecciones HTML.
-- Toda cuenta nueva entra con el rol `estudiante` (`Roles.Estudiante`). La administración **por carrera** no usa roles globales de Identity: se guarda en la tabla `AdministradoresCarreras` (`UsuarioId`, `CarreraId`).
+- Toda cuenta nueva entra con el rol `estudiante` (`Roles.Estudiante`). El rol global `administrador` (`Roles.Administrador`) es el rango más alto y se asigna a mano en la base. La administración **por carrera** no usa roles globales de Identity: se guarda en la tabla `AdministradoresCarreras` (`UsuarioId`, `CarreraId`).
 - `dotnet-ef` está registrado como herramienta local en `dotnet-tools.json`. Para crear o aplicar migraciones usar `dotnet tool restore` y `dotnet ef ... --project apps/api`.
 
 ### Commits: Conventional Commits en español
