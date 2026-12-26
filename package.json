@@ -19,5 +19,8 @@
     "build:api": "dotnet build apps/api",
     "preview": "bun run --cwd apps/web preview",
     "astro": "bun run --cwd apps/web astro"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
   }
 }
