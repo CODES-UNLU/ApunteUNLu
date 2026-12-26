@@ -123,6 +123,15 @@ R2 regala por mes 10 GB, 1 millón de escrituras y 10 millones de lecturas, y **
 - **Espacio:** con 9,5 GB ocupados no se puede aprobar ni volver a subir nada (`TareasMaterial.TopePublicados`). Lo que falta revisar queda pendiente y lo publicado se sigue viendo. Se mide lo que hay de verdad en el bucket, así que **no guardar ahí otras cosas**, y los otros buckets de la cuenta no se cuentan, pero gastan la misma cuota.
 - **Lecturas:** cada persona puede abrir 100 archivos por hora (`LimiteAperturas`). No es un tope exacto: un enlace ya entregado se puede leer varias veces hasta que vence.
 
+Precios si se pasa la cuota, según el aviso de Cloudflare de diciembre de 2026:
+
+| Qué | Precio |
+| :--- | :--- |
+| Espacio | USD 0,015 por GB al mes. **Sube a USD 0,0185**: el 1 de enero de 2027 para suscripciones nuevas y el 15 de marzo de 2027 para las que ya existían |
+| Escrituras (clase A) | USD 4,50 por millón |
+| Lecturas (clase B) | USD 0,36 por millón |
+| Descarga de datos | Gratis |
+
 ## Word y PowerPoint
 
 - Se convierten **en el navegador** de quien sube, con `reamkit` (MIT) en un worker. La API solo recibe el PDF y lo limpia como a cualquier otro. No hace falta LibreOffice en el servidor.
