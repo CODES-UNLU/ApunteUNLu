@@ -29,9 +29,6 @@ public class CarrerasController(AppDbContext dbContext) : ControllerBase
         if (!Carrera.Tipos.Contains(datos.Tipo))
             return TipoInvalido();
 
-        if (!await CentroValido(datos.CentroId, cancellationToken))
-            return CentroInvalido();
-
         if (await dbContext.Carreras.AnyAsync(c => c.Id == datos.Id, cancellationToken))
             return Problem("Ya existe una carrera con ese identificador.", statusCode: StatusCodes.Status409Conflict);
 
@@ -41,7 +38,6 @@ public class CarrerasController(AppDbContext dbContext) : ControllerBase
             Nombre = datos.Nombre.Trim(),
             Corto = datos.Corto.Trim(),
             Tipo = datos.Tipo,
-            CentroId = datos.CentroId,
         };
         dbContext.Carreras.Add(carrera);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -57,9 +53,6 @@ public class CarrerasController(AppDbContext dbContext) : ControllerBase
         if (!Carrera.Tipos.Contains(datos.Tipo))
             return TipoInvalido();
 
-        if (!await CentroValido(datos.CentroId, cancellationToken))
-            return CentroInvalido();
-
         var carrera = await dbContext.Carreras.FindAsync([id], cancellationToken);
         if (carrera is null)
             return NotFound();
@@ -68,7 +61,6 @@ public class CarrerasController(AppDbContext dbContext) : ControllerBase
         carrera.Corto = datos.Corto.Trim();
         carrera.Tipo = datos.Tipo;
         carrera.Activa = datos.Activa!.Value;
-        carrera.CentroId = datos.CentroId;
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return await Obtener(carrera.Id, cancellationToken);
@@ -81,16 +73,13 @@ public class CarrerasController(AppDbContext dbContext) : ControllerBase
         carreras
             .OrderBy(c => c.Nombre)
             .Select(c => new CarreraDto(
-                c.Id, c.Nombre, c.Corto, c.Tipo, c.Activa, c.CentroId,
-                c.Centro != null && c.Centro.Activo ? c.Centro.Nombre : null))
+                c.Id, c.Nombre, c.Corto, c.Tipo, c.Activa,
+                c.Centros.Where(x => x.Activo).OrderBy(x => x.Nombre).Select(x => new CentroACargoDto(
+                    x.Nombre,
+                    x.TodasLasSedes,
+                    x.Sedes.Where(s => s.Activa).OrderBy(s => s.Nombre).Select(s => s.Nombre).ToList())).ToList()))
             .ToListAsync(cancellationToken);
 
     private async Task<CarreraDto> Obtener(string id, CancellationToken cancellationToken) =>
         (await Consultar(dbContext.Carreras.Where(c => c.Id == id), cancellationToken)).Single();
-
-    private async Task<bool> CentroValido(string? centroId, CancellationToken cancellationToken) =>
-        centroId is null || await dbContext.Centros.AnyAsync(c => c.Id == centroId, cancellationToken);
-
-    private ObjectResult CentroInvalido() =>
-        Problem("El centro no existe.", statusCode: StatusCodes.Status400BadRequest);
 }

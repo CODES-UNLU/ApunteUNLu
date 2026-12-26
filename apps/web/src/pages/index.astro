@@ -106,13 +106,14 @@ const pasos = [
 <script>
 	import type { CarreraListada } from '@apunteunlu/shared';
 	import { obtener } from '../scripts/api';
+	import { describirCentros } from '../scripts/centros';
 
 	try {
-		const abiertas = (await obtener<CarreraListada[]>('/api/carreras')).filter((carrera) => carrera.centro);
+		const abiertas = (await obtener<CarreraListada[]>('/api/carreras')).filter((carrera) => carrera.centros.length > 0);
 		if (abiertas.length > 0) {
 			document.querySelector('#carreras-abiertas')!.textContent =
 				`Por ahora ${abiertas.length === 1 ? 'está abierta' : 'están abiertas'} ${abiertas
-					.map((carrera) => `${carrera.corto}, a cargo del centro ${carrera.centro}`)
+					.map((carrera) => `${carrera.corto}, a cargo de ${describirCentros(carrera.centros)}`)
 					.join('; ')}.`;
 		}
 	} catch {

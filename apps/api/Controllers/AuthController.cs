@@ -111,10 +111,10 @@ public class AuthController(
         var invitaciones = await dbContext.InvitacionesCentros
             .CountAsync(i => i.UsuarioId == usuario.Id && i.Centro.Activo, cancellationToken);
 
-        // Asignadas una por una, o por ser parte del centro que las tiene a cargo.
+        // Asignadas una por una, o por ser parte de un centro que las tiene a cargo.
         var carreras = await dbContext.Carreras
             .Where(c => dbContext.AdministradoresCarreras.Any(ac => ac.UsuarioId == usuario.Id && ac.CarreraId == c.Id)
-                || (c.Centro != null && c.Centro.Activo && c.Centro.Miembros.Any(m => m.UsuarioId == usuario.Id)))
+                || c.Centros.Any(x => x.Activo && x.Miembros.Any(m => m.UsuarioId == usuario.Id)))
             .Select(c => c.Id)
             .OrderBy(id => id)
             .ToListAsync(cancellationToken);

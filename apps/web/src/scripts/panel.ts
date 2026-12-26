@@ -1,9 +1,10 @@
-import type { CentroAdministrado, Sede } from '@apunteunlu/shared';
+import type { CarreraListada, CentroAdministrado, Sede } from '@apunteunlu/shared';
 
 /** Avisos entre las secciones del panel, para actualizar las opciones de las otras cuando algo cambia. */
 interface Avisos {
 	centros: CentroAdministrado[];
 	sedes: Sede[];
+	carreras: CarreraListada[];
 }
 
 export const avisar = <K extends keyof Avisos>(cual: K, datos: Avisos[K]) =>

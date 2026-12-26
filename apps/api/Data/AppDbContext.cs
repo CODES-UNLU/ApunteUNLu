@@ -32,11 +32,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(c => c.Nombre).HasMaxLength(200);
             entity.Property(c => c.Corto).HasMaxLength(60);
             entity.Property(c => c.Tipo).HasMaxLength(60);
-
-            entity.HasOne(c => c.Centro)
-                .WithMany(c => c.Carreras)
-                .HasForeignKey(c => c.CentroId)
-                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<Sede>(entity =>
@@ -58,6 +53,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                     r => r.HasOne(typeof(Sede)).WithMany().HasForeignKey("SedeId").OnDelete(DeleteBehavior.Restrict),
                     l => l.HasOne(typeof(Centro)).WithMany().HasForeignKey("CentroId").OnDelete(DeleteBehavior.Cascade),
                     j => j.HasKey("CentroId", "SedeId"));
+
+            entity.HasMany(c => c.Carreras)
+                .WithMany(c => c.Centros)
+                .UsingEntity(
+                    "CentrosCarreras",
+                    r => r.HasOne(typeof(Carrera)).WithMany().HasForeignKey("CarreraId").OnDelete(DeleteBehavior.Restrict),
+                    l => l.HasOne(typeof(Centro)).WithMany().HasForeignKey("CentroId").OnDelete(DeleteBehavior.Cascade),
+                    j => j.HasKey("CentroId", "CarreraId"));
         });
 
         builder.Entity<MiembroCentro>(entity =>

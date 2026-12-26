@@ -72,11 +72,13 @@ const listado = grupos.flatMap((grupo) => grupo.carreras);
 <script>
 	import type { CarreraListada } from '@apunteunlu/shared';
 	import { clonar, obtener } from '../../scripts/api';
+	import { describirCentros } from '../../scripts/centros';
 	import { coincide } from '../../scripts/busqueda';
 
 	const formulario = document.querySelector<HTMLFormElement>('#filtros')!;
 	const cantidad = document.querySelector<HTMLElement>('#cantidad')!;
 	const grilla = document.querySelector<HTMLElement>('#carreras')!;
+	const estaAbierta = (carrera: CarreraListada) => carrera.centros.length > 0;
 	let tarjetas: HTMLElement[] | undefined;
 
 	function filtrar() {
@@ -108,22 +110,22 @@ const listado = grupos.flatMap((grupo) => grupo.carreras);
 
 	try {
 		const carreras = await obtener<CarreraListada[]>('/api/carreras');
-		const abiertasPrimero = carreras.toSorted((a, b) => Number(!!b.centro) - Number(!!a.centro));
+		const abiertasPrimero = carreras.toSorted((a, b) => Number(estaAbierta(b)) - Number(estaAbierta(a)));
 		tarjetas = abiertasPrimero.map((carrera) => {
 			const plantilla = document.querySelector<HTMLTemplateElement>(
-				`template[data-carrera="${CSS.escape(carrera.id)}"][data-abierta="${carrera.centro ? 'si' : 'no'}"]`,
+				`template[data-carrera="${CSS.escape(carrera.id)}"][data-abierta="${estaAbierta(carrera) ? 'si' : 'no'}"]`,
 			);
 			const tarjeta = clonar<HTMLElement>(
 				plantilla ?? document.querySelector<HTMLTemplateElement>('#tarjeta-generica')!,
 			);
-			tarjeta.dataset.estado = carrera.centro ? 'abierta' : 'cerrada';
+			tarjeta.dataset.estado = estaAbierta(carrera) ? 'abierta' : 'cerrada';
 			tarjeta.dataset.tipo = carrera.tipo;
 			(tarjeta.querySelector('h2 a') ?? tarjeta.querySelector('h2')!).textContent = carrera.nombre;
-			tarjeta.querySelector('[data-detalle]')!.textContent = !carrera.centro
+			tarjeta.querySelector('[data-detalle]')!.textContent = !estaAbierta(carrera)
 				? 'Esperando a su centro de estudiantes'
 				: plantilla
-					? `Administra: ${carrera.centro}`
-					: `Administra: ${carrera.centro}. Su página está en preparación`;
+					? `Administra: ${describirCentros(carrera.centros)}`
+					: `Administra: ${describirCentros(carrera.centros)}. Su página está en preparación`;
 			return tarjeta;
 		});
 		grilla.replaceChildren(...tarjetas);

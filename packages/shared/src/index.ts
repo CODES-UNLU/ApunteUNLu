@@ -32,9 +32,16 @@ export interface CarreraListada {
   corto: string;
   tipo: string;
   activa: boolean;
-  centroId: string | null;
-  /** Nombre del centro a cargo. Con centro, la carrera está abierta. */
-  centro: string | null;
+  /** Centros activos a cargo. Con al menos uno, la carrera está abierta. */
+  centros: CentroACargo[];
+}
+
+/** Centro a cargo de una carrera (`CentroACargoDto`). */
+export interface CentroACargo {
+  nombre: string;
+  /** La representa en todas las sedes donde se dicta. Si no, sólo en `sedes`. */
+  todasLasSedes: boolean;
+  sedes: string[];
 }
 
 /** Respuesta de `GET /api/centros` (`CentroDto`). */
@@ -42,6 +49,7 @@ export interface CentroAfiliado {
   id: string;
   nombre: string;
   carreras: string[];
+  todasLasSedes: boolean;
   sedes: string[];
 }
 
@@ -50,7 +58,9 @@ export interface CentroAdministrado {
   id: string;
   nombre: string;
   activo: boolean;
+  todasLasSedes: boolean;
   sedeIds: string[];
+  carreraIds: string[];
 }
 
 /** Respuesta de `GET /api/centros/{id}/miembros` (`MiembroDto`). */

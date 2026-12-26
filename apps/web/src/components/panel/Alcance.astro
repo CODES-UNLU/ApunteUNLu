@@ -1,0 +1,23 @@
+---
+// A quiénes representa un centro: sedes y carreras. Las opciones las completa Centros.astro.
+import { casilla } from './estilos';
+
+const opciones = 'sm:grid sm:grid-cols-2 sm:gap-x-4';
+---
+
+<fieldset class="sm:col-span-2">
+	<legend>Sedes que representa</legend>
+	<label class={casilla}>
+		<input type="radio" name="alcance" value="todas" checked class="size-5 shrink-0 accent-brand-700" />
+		Todas donde se dicten sus carreras
+	</label>
+	<label class={casilla}>
+		<input type="radio" name="alcance" value="algunas" class="size-5 shrink-0 accent-brand-700" />
+		Solo algunas
+	</label>
+	<div data-opciones="sede" class={`pl-8 ${opciones}`}></div>
+</fieldset>
+<fieldset class="sm:col-span-2">
+	<legend>Carreras a cargo</legend>
+	<div data-opciones="carrera" class={opciones}></div>
+</fieldset>

@@ -13,7 +13,7 @@ const conPagina = carreras.map((carrera) => carrera.id);
 <Tarjeta id="panel-carreras">
 	<TituloSeccion>Carreras</TituloSeccion>
 	<p class="mt-4 max-w-prose leading-relaxed">
-		Una carrera está abierta si tiene un centro activo a cargo. Las inactivas no aparecen en el listado ni se pueden elegir.
+		Una carrera está abierta si tiene un centro activo a cargo, que se asigna en el centro. Las inactivas no aparecen en el listado ni se pueden elegir.
 		Las materias se cargan en el código.
 	</p>
 	<details class={alta}>
@@ -26,7 +26,6 @@ const conPagina = carreras.map((carrera) => carrera.id);
 				Tipo
 				<select name="tipo" required class={campo}>{grupos.map((grupo) => <option>{grupo.titulo}</option>)}</select>
 			</label>
-			<label>Centro responsable<select name="centroId" class={campo}></select></label>
 			<Guardar>Agregar</Guardar>
 		</form>
 	</details>
@@ -42,8 +41,7 @@ const conPagina = carreras.map((carrera) => carrera.id);
 						Tipo
 						<select name="tipo" required class={campo}>{grupos.map((grupo) => <option>{grupo.titulo}</option>)}</select>
 					</label>
-					<label>Centro responsable<select name="centroId" class={campo}></select></label>
-					<label class={casilla}>
+							<label class={casilla}>
 						<input type="checkbox" name="activa" class="size-5 shrink-0 accent-brand-700" /> Activa
 					</label>
 					<p data-sin-pagina class={`sm:col-span-2 ${nota}`}>
@@ -59,37 +57,29 @@ const conPagina = carreras.map((carrera) => carrera.id);
 <script>
 	import type { CarreraListada, CentroAdministrado } from '@apunteunlu/shared';
 	import { clonar, enviarFormulario, obtener } from '../../scripts/api';
-	import { alCambiar, secciones, valor } from '../../scripts/panel';
+	import { alCambiar, avisar, secciones, valor } from '../../scripts/panel';
 
 	const seccion = document.querySelector<HTMLElement>('#panel-carreras')!;
 	const listado = seccion.querySelector('ul')!;
 	const conPagina = listado.dataset.conPagina!.split(' ');
 	const plantilla = seccion.querySelector('template')!;
 	const alta = seccion.querySelector<HTMLFormElement>('[data-alta]')!;
+	let carreras: CarreraListada[] = [];
 	let centros: CentroAdministrado[] = [];
-	/** Vuelve a escribir el estado de cada fila, que depende de si su centro está activo. */
+	/** Vuelve a escribir el estado de cada fila, que depende de los centros activos. */
 	const actualizarEstados = new Set<() => void>();
-
-	function pintarCentros(formulario: HTMLFormElement, elegido: string) {
-		const selector = formulario.querySelector<HTMLSelectElement>('[name="centroId"]')!;
-		selector.replaceChildren(
-			new Option('Sin centro (cerrada)', ''),
-			...centros.map((centro) => new Option(centro.activo ? centro.nombre : `${centro.nombre} (inactivo)`, centro.id)),
-		);
-		selector.value = elegido;
-	}
 
 	function crearFila(carrera: CarreraListada) {
 		const fila = clonar<HTMLElement>(plantilla);
 		const formulario = fila.querySelector('form')!;
 		let actual = carrera;
 		const mostrarEstado = () => {
-			const centro = centros.find(({ id, activo }) => activo && id === actual.centroId);
+			const aCargo = centros.filter(({ activo, carreraIds }) => activo && carreraIds.includes(actual.id));
 			fila.querySelector('[data-estado]')!.textContent = !actual.activa
 				? '(inactiva)'
-				: centro
-					? `(abierta, ${centro.nombre})`
-					: '';
+				: aCargo.length > 0
+					? `(abierta, ${aCargo.map(({ nombre }) => nombre).join(', ')})`
+					: '(cerrada)';
 		};
 		const mostrar = (datos: CarreraListada) => {
 			actual = datos;
@@ -98,7 +88,6 @@ const conPagina = carreras.map((carrera) => carrera.id);
 			formulario.querySelector<HTMLInputElement>('[name="corto"]')!.value = datos.corto;
 			formulario.querySelector<HTMLSelectElement>('[name="tipo"]')!.value = datos.tipo;
 			formulario.querySelector<HTMLInputElement>('[name="activa"]')!.checked = datos.activa;
-			pintarCentros(formulario, datos.centroId ?? '');
 			mostrarEstado();
 		};
 		fila.querySelector<HTMLElement>('[data-sin-pagina]')!.hidden = conPagina.includes(carrera.id);
@@ -115,40 +104,36 @@ const conPagina = carreras.map((carrera) => carrera.id);
 					corto: valor(formulario, 'corto'),
 					tipo: valor(formulario, 'tipo'),
 					activa: new FormData(formulario).has('activa'),
-					centroId: valor(formulario, 'centroId') || null,
 				},
 			);
-			if (guardada) mostrar(guardada);
+			if (!guardada) return;
+			mostrar(guardada);
+			carreras = carreras.map((otra) => (otra.id === guardada.id ? guardada : otra));
+			avisar('carreras', carreras);
 		});
 		return fila;
 	}
 
 	alta.addEventListener('submit', async (evento) => {
 		evento.preventDefault();
-		const creada = await enviarFormulario<CarreraListada>(alta, 'POST', '/api/carreras', {
-			...Object.fromEntries(new FormData(alta)),
-			centroId: valor(alta, 'centroId') || null,
-		});
+		const creada = await enviarFormulario<CarreraListada>(alta, 'POST', '/api/carreras', Object.fromEntries(new FormData(alta)));
 		if (!creada) return;
 		alta.reset();
 		listado.prepend(crearFila(creada));
+		carreras = [...carreras, creada];
+		avisar('carreras', carreras);
 	});
 
 	alCambiar('centros', (nuevos) => {
 		centros = nuevos;
-		for (const formulario of seccion.querySelectorAll('form')) {
-			pintarCentros(formulario, valor(formulario, 'centroId'));
-		}
 		for (const actualizar of actualizarEstados) actualizar();
 	});
 
 	secciones.push(async () => {
-		let carreras: CarreraListada[];
 		[carreras, centros] = await Promise.all([
 			obtener<CarreraListada[]>('/api/carreras/todas'),
 			obtener<CentroAdministrado[]>('/api/centros/todos'),
 		]);
-		pintarCentros(alta, '');
 		listado.replaceChildren(...carreras.map(crearFila));
 	});
 </script>

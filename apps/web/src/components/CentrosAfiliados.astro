@@ -33,7 +33,7 @@
 					item.querySelector('[data-nombre]')!.textContent = centro.nombre;
 					item.querySelector('[data-carreras]')!.textContent = centro.carreras.join(', ');
 					item.querySelector('[data-sedes]')!.textContent =
-						centro.sedes.length > 0 ? `${centro.sedes.length === 1 ? 'Sede' : 'Sedes'}: ${centro.sedes.join(', ')}` : '';
+						centro.todasLasSedes ? 'En todas las sedes' : centro.sedes.join(', ');
 					return item;
 				}),
 			);

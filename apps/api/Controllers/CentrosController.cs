@@ -23,6 +23,7 @@ public class CentrosController(AppDbContext dbContext, UserManager<Usuario> user
                 c.Id,
                 c.Nombre,
                 c.Carreras.Where(x => x.Activa).OrderBy(x => x.Nombre).Select(x => x.Nombre).ToList(),
+                c.TodasLasSedes,
                 c.Sedes.Where(s => s.Activa).OrderBy(s => s.Nombre).Select(s => s.Nombre).ToList()))
             .ToListAsync(cancellationToken);
 
@@ -32,7 +33,9 @@ public class CentrosController(AppDbContext dbContext, UserManager<Usuario> user
     public Task<List<CentroAdministradoDto>> ListarTodos(CancellationToken cancellationToken) =>
         dbContext.Centros
             .OrderBy(c => c.Nombre)
-            .Select(c => new CentroAdministradoDto(c.Id, c.Nombre, c.Activo, c.Sedes.Select(s => s.Id).ToList()))
+            .Select(c => new CentroAdministradoDto(
+                c.Id, c.Nombre, c.Activo, c.TodasLasSedes,
+                c.Sedes.Select(s => s.Id).ToList(), c.Carreras.Select(x => x.Id).ToList()))
             .ToListAsync(cancellationToken);
 
     [Authorize(Roles = Roles.Administrador)]
@@ -43,11 +46,24 @@ public class CentrosController(AppDbContext dbContext, UserManager<Usuario> user
         if (await dbContext.Centros.AnyAsync(c => c.Id == datos.Id, cancellationToken))
             return Problem("Ya existe un centro con ese identificador.", statusCode: StatusCodes.Status409Conflict);
 
-        var sedes = await BuscarSedes(datos.SedeIds, cancellationToken);
+        var sedes = await BuscarSedes(datos.TodasLasSedes!.Value ? [] : datos.SedeIds, cancellationToken);
         if (sedes is null)
-            return SedeInvalida();
+            return Problem("Alguna de las sedes no existe.", statusCode: StatusCodes.Status400BadRequest);
+        if (!datos.TodasLasSedes.Value && sedes.Count == 0)
+            return Problem("Elegí al menos una sede.", statusCode: StatusCodes.Status400BadRequest);
 
-        var centro = new Centro { Id = datos.Id, Nombre = datos.Nombre.Trim(), Sedes = sedes };
+        var carreras = await BuscarCarreras(datos.CarreraIds, cancellationToken);
+        if (carreras is null)
+            return Problem("Alguna de las carreras no existe.", statusCode: StatusCodes.Status400BadRequest);
+
+        var centro = new Centro
+        {
+            Id = datos.Id,
+            Nombre = datos.Nombre.Trim(),
+            TodasLasSedes = datos.TodasLasSedes.Value,
+            Sedes = sedes,
+            Carreras = carreras,
+        };
         dbContext.Centros.Add(centro);
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -61,17 +77,27 @@ public class CentrosController(AppDbContext dbContext, UserManager<Usuario> user
     {
         var centro = await dbContext.Centros
             .Include(c => c.Sedes)
+            .Include(c => c.Carreras)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (centro is null)
             return NotFound();
 
-        var sedes = await BuscarSedes(datos.SedeIds, cancellationToken);
+        var sedes = await BuscarSedes(datos.TodasLasSedes!.Value ? [] : datos.SedeIds, cancellationToken);
         if (sedes is null)
-            return SedeInvalida();
+            return Problem("Alguna de las sedes no existe.", statusCode: StatusCodes.Status400BadRequest);
+        if (!datos.TodasLasSedes.Value && sedes.Count == 0)
+            return Problem("Elegí al menos una sede.", statusCode: StatusCodes.Status400BadRequest);
+
+        var carreras = await BuscarCarreras(datos.CarreraIds, cancellationToken);
+        if (carreras is null)
+            return Problem("Alguna de las carreras no existe.", statusCode: StatusCodes.Status400BadRequest);
 
         centro.Nombre = datos.Nombre.Trim();
         centro.Activo = datos.Activo!.Value;
+        centro.TodasLasSedes = datos.TodasLasSedes.Value;
         centro.Sedes = sedes;
+        centro.Carreras = carreras;
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return ADto(centro);
@@ -213,9 +239,14 @@ public class CentrosController(AppDbContext dbContext, UserManager<Usuario> user
         return sedes.Count == elegidas.Count ? sedes : null;
     }
 
-    private ObjectResult SedeInvalida() =>
-        Problem("Alguna de las sedes no existe.", statusCode: StatusCodes.Status400BadRequest);
+    private async Task<List<Carrera>?> BuscarCarreras(IReadOnlyList<string> ids, CancellationToken cancellationToken)
+    {
+        var elegidas = ids.Distinct().ToList();
+        var carreras = await dbContext.Carreras.Where(c => elegidas.Contains(c.Id)).ToListAsync(cancellationToken);
+        return carreras.Count == elegidas.Count ? carreras : null;
+    }
 
     private static CentroAdministradoDto ADto(Centro c) =>
-        new(c.Id, c.Nombre, c.Activo, c.Sedes.Select(s => s.Id).ToList());
+        new(c.Id, c.Nombre, c.Activo, c.TodasLasSedes,
+            c.Sedes.Select(s => s.Id).ToList(), c.Carreras.Select(x => x.Id).ToList());
 }

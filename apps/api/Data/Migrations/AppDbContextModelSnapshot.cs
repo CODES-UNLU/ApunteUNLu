@@ -52,9 +52,6 @@ namespace Api.Data.Migrations
                     b.Property<bool>("Activa")
                         .HasColumnType("boolean");
 
-                    b.Property<string>("CentroId")
-                        .HasColumnType("character varying(64)");
-
                     b.Property<string>("Corto")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -71,8 +68,6 @@ namespace Api.Data.Migrations
                         .HasColumnType("character varying(60)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("CentroId");
 
                     b.ToTable("Carreras");
                 });
@@ -105,6 +100,9 @@ namespace Api.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("TodasLasSedes")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -254,6 +252,21 @@ namespace Api.Data.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("CentrosCarreras", b =>
+                {
+                    b.Property<string>("CentroId")
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("CarreraId")
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("CentroId", "CarreraId");
+
+                    b.HasIndex("CarreraId");
+
+                    b.ToTable("CentrosCarreras");
                 });
 
             modelBuilder.Entity("CentrosSedes", b =>
@@ -420,16 +433,6 @@ namespace Api.Data.Migrations
                     b.Navigation("Usuario");
                 });
 
-            modelBuilder.Entity("Api.Models.Carrera", b =>
-                {
-                    b.HasOne("Api.Models.Centro", "Centro")
-                        .WithMany("Carreras")
-                        .HasForeignKey("CentroId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("Centro");
-                });
-
             modelBuilder.Entity("Api.Models.CarreraCursada", b =>
                 {
                     b.HasOne("Api.Models.Carrera", "Carrera")
@@ -485,6 +488,21 @@ namespace Api.Data.Migrations
                     b.Navigation("Centro");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("CentrosCarreras", b =>
+                {
+                    b.HasOne("Api.Models.Carrera", null)
+                        .WithMany()
+                        .HasForeignKey("CarreraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Api.Models.Centro", null)
+                        .WithMany()
+                        .HasForeignKey("CentroId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CentrosSedes", b =>
@@ -555,8 +573,6 @@ namespace Api.Data.Migrations
 
             modelBuilder.Entity("Api.Models.Centro", b =>
                 {
-                    b.Navigation("Carreras");
-
                     b.Navigation("Miembros");
                 });
 
