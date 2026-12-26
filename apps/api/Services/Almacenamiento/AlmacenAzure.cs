@@ -47,6 +47,9 @@ public class AlmacenAzure(BlobContainerClient contenedor) : IAlmacen
         }
     }
 
+    /// <summary>Solo los publicados tienen un tope de espacio.</summary>
+    public Task<long> ObtenerUsoAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
     /// <summary>Solo se copia al archivar, y eso pasa en los publicados.</summary>
     public Task CopiarAsync(string clave, string destino, CancellationToken cancellationToken) =>
         throw new NotSupportedException();

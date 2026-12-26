@@ -72,6 +72,20 @@ public class AlmacenS3(IAmazonS3 cliente, string bucket) : IAlmacen
         }
     }
 
+    public async Task<long> ObtenerUsoAsync(CancellationToken cancellationToken)
+    {
+        var pedido = new ListObjectsV2Request { BucketName = bucket };
+        long total = 0;
+        while (true)
+        {
+            var pagina = await cliente.ListObjectsV2Async(pedido, cancellationToken);
+            total += pagina.S3Objects?.Sum(o => o.Size ?? 0) ?? 0;
+            if (pagina.IsTruncated != true)
+                return total;
+            pedido.ContinuationToken = pagina.NextContinuationToken;
+        }
+    }
+
     public Task CopiarAsync(string clave, string destino, CancellationToken cancellationToken) =>
         cliente.CopyObjectAsync(bucket, clave, bucket, destino, cancellationToken);
 

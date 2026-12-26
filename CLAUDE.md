@@ -67,6 +67,7 @@ Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en 
 - **API:** Azure App Service (`unluapunte`), **plan gratuito F1**. Al fusionar a `main` se publica y aplica las migraciones al arrancar.
 - **Archivos:** Azure Blob Storage, Cloudflare R2 y Garage en un servidor propio que está al límite: no sumarle trabajo ni pedir un túnel.
 - El F1 **no tiene Always On** (la API se duerme sin uso) y limita la CPU a 60 minutos por día, la memoria a 1 GB y la salida a 165 MB. No proponer funciones que necesiten un plan pago ni tareas que dependan de una hora exacta, y evitar que la API procese o transfiera de más: los PDF se leen con enlaces que vencen, directo de R2 o de Azure Blob Storage, nunca a través de la API.
+- R2 cobra lo que pasa de su cuota gratuita y no permite un tope de gasto. **No quitar el tope de 9,5 GB ni el límite de aperturas** (`docs/subida-de-material.md`).
 
 ### Usuarios y base de datos: PostgreSQL + EF Core + ASP.NET Core Identity
 

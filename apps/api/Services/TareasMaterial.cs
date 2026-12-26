@@ -21,6 +21,9 @@ public class TareasMaterial(
     /// <summary>Si nadie lo abre en este tiempo, el archivo se archiva y en el sitio queda la primera página.</summary>
     public static readonly TimeSpan PlazoSinLecturas = TimeSpan.FromDays(365);
 
+    /// <summary>R2 regala 10 GB y cobra lo que se pase, sin forma de cortarlo desde Cloudflare. Queda un margen.</summary>
+    public const long TopePublicados = 9_500_000_000;
+
     private static readonly TimeSpan Intervalo = TimeSpan.FromMinutes(10);
     private const int PorVuelta = 200;
 
@@ -233,6 +236,19 @@ public class TareasMaterial(
             material.EnPublicados = esta;
             await fila.ExecuteUpdateAsync(m => m.SetProperty(x => x.EnPublicados, esta), cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Indica si entra un archivo más en los publicados. Mide lo que hay de verdad en el almacenamiento, así cuenta
+    /// también las muestras y lo que espera que se lo lleve el servidor propio.
+    /// </summary>
+    public async Task<bool> HayLugarAsync(AppDbContext dbContext, long tamano, CancellationToken cancellationToken)
+    {
+        // Primero lo aprobado que todavía no se copió: si se copia mientras tanto, se cuenta dos veces y no ninguna.
+        var enCamino = await dbContext.Materiales
+            .Where(m => m.Estado == EstadosMaterial.Aprobado && !m.EnPublicados && !m.EnArchivo)
+            .SumAsync(m => m.Tamano, cancellationToken);
+        return await almacenes.Publicados!.ObtenerUsoAsync(cancellationToken) + enCamino + tamano <= TopePublicados;
     }
 
     public static string Clave(Guid id) => $"{id:N}.pdf";
