@@ -31,13 +31,11 @@ const listado = grupos
 				{
 					listado.map(({ carrera, grupo }) => (
 						<TarjetaAula
-							href={`/carreras/${carrera.id}`}
+							href={carrera.centro && `/carreras/${carrera.id}`}
 							titulo={carrera.nombre}
 							detalle={carrera.centro ? `Administra: ${carrera.centro}` : 'Esperando a su centro de estudiantes'}
-							fondo={carrera.centro ? 'bg-anio-1' : grupo.fondo}
 							icono="final"
 							etiqueta={carrera.centro && 'Abierta'}
-							pendiente={!carrera.centro}
 							data-tipo={grupo.titulo}
 						/>
 					))

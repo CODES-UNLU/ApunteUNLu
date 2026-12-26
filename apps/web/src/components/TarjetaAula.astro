@@ -5,30 +5,36 @@ import type { ComponentProps, HTMLAttributes } from 'astro/types';
 import Icono from './Icono.astro';
 
 interface Props extends HTMLAttributes<'li'> {
-	href: string;
+	/** Sin enlace, la tarjeta se muestra deshabilitada: gris, sin clic y, en celular, sin portada ni pie. */
+	href?: string;
 	titulo: string;
 	detalle: string;
-	/** Clase de color de fondo, por ejemplo `bg-anio-1`. */
-	fondo: string;
+	/** Clase de color de fondo, por ejemplo `bg-anio-1`. Deshabilitada, va siempre en gris. */
+	fondo?: string;
 	icono?: ComponentProps<typeof Icono>['nombre'];
 	/** Etiqueta sobre la portada. */
 	etiqueta?: string;
-	/** Todavía no tiene material: en celular va sin portada ni pie, para que la lista no sea eterna. */
-	pendiente?: boolean;
 }
 
-const { href, titulo, detalle, fondo, icono = 'material', etiqueta, pendiente = false, ...resto } = Astro.props;
+const { href, titulo, detalle, fondo: color = 'bg-anio-1', icono = 'material', etiqueta, ...resto } = Astro.props;
+const deshabilitada = !href;
+const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 ---
 
 <li
 	{...resto}
-	class="group relative isolate flex flex-col overflow-hidden rounded-[10px] bg-white shadow-xs transition hover:shadow-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 dark:bg-noche-superficie dark:has-focus-visible:outline-brand-300"
+	class:list={[
+		'relative isolate flex flex-col overflow-hidden rounded-[10px]',
+		deshabilitada
+			? 'cursor-not-allowed bg-neutral-200/60 text-neutral-600 dark:bg-white/4 dark:text-neutral-400'
+			: 'bg-white shadow-xs transition hover:shadow-lg has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-600 dark:bg-noche-superficie dark:has-focus-visible:outline-brand-300',
+	]}
 >
 	<!-- Tinte apenas visible del color de la tarjeta -->
-	<div class={`absolute inset-0 -z-10 opacity-6 dark:opacity-15 ${fondo}`} aria-hidden="true"></div>
+	{!deshabilitada && <div class={`absolute inset-0 -z-10 opacity-6 dark:opacity-15 ${fondo}`} aria-hidden="true" />}
 
 	<div
-		class:list={['relative aspect-3/1 place-items-center text-white', fondo, pendiente ? 'hidden sm:grid' : 'grid', 'sm:aspect-49/27']}
+		class:list={['relative aspect-3/1 place-items-center text-white', fondo, deshabilitada ? 'hidden sm:grid' : 'grid', 'sm:aspect-49/27']}
 		aria-hidden="true"
 	>
 		<div class="absolute inset-0 bg-linear-135 from-white/30 via-transparent to-black/15"></div>
@@ -44,33 +50,30 @@ const { href, titulo, detalle, fondo, icono = 'material', etiqueta, pendiente = 
 
 	<div class="flex-1 px-5 pt-4 pb-4">
 		<h2 class="text-lg leading-snug font-bold">
-			<a href={href} class="outline-none after:absolute after:inset-0">{titulo}</a>
+			{href ? <a href={href} class="outline-none after:absolute after:inset-0">{titulo}</a> : titulo}
 		</h2>
 		<p class="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400">{detalle}</p>
 	</div>
 
-	<div
-		class:list={[
-			'relative mx-3 mb-3 justify-center overflow-hidden rounded-[10px] p-2',
-			pendiente ? 'hidden sm:flex' : ['flex shadow-md', fondo],
-		]}
-		aria-hidden="true"
-	>
-		{
-			pendiente ? (
-				<div class={`absolute inset-0 opacity-12 dark:opacity-30 ${fondo}`} />
-			) : (
+	{
+		deshabilitada ? (
+			<div
+				class="mx-3 mb-3 hidden h-11.5 items-center justify-center rounded-[10px] bg-neutral-300/60 text-[0.8125rem] font-bold sm:flex dark:bg-white/6"
+				aria-hidden="true"
+			>
+				No disponible
+			</div>
+		) : (
+			<div
+				class={`relative mx-3 mb-3 flex justify-center overflow-hidden rounded-[10px] p-2 shadow-md ${fondo}`}
+				aria-hidden="true"
+			>
 				<div class="absolute inset-0 bg-linear-135 from-white/28 to-transparent to-60%" />
-			)
-		}
-		<span
-			class:list={[
-				'relative flex h-7.5 items-center gap-1.5 rounded-md px-3.5 text-[0.8125rem] font-bold',
-				pendiente ? 'text-neutral-700 dark:text-neutral-200' : 'bg-white text-neutral-900',
-			]}
-		>
-			{pendiente ? 'Cómo abrirla' : 'Ver material'}
-			<Icono nombre="flecha" class="size-3.5" />
-		</span>
-	</div>
+				<span class="relative flex h-7.5 items-center gap-1.5 rounded-md bg-white px-3.5 text-[0.8125rem] font-bold text-neutral-900">
+					Ver material
+					<Icono nombre="flecha" class="size-3.5" />
+				</span>
+			</div>
+		)
+	}
 </li>
