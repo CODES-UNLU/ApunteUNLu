@@ -17,9 +17,9 @@ Proyecto desarrollado por el **CODES** (Centro Organizado de Estudiantes de Sist
 | [Astro](https://astro.build) 7 | Framework del sitio. Genera páginas estáticas en `dist/`. | `src/pages/`, `src/layouts/` |
 | [Tailwind CSS](https://tailwindcss.com) 4 (vía `@tailwindcss/vite`) | Estilos con clases utilitarias. La paleta y las fuentes se definen como tokens en `@theme`. | `src/styles/global.css` |
 | [Literata](https://fonts.google.com/specimen/Literata) y [Public Sans](https://fonts.google.com/specimen/Public+Sans) | Tipografía de títulos (serif) y de texto (sans), desde Google Fonts. | `src/layouts/Layout.astro` |
-| [pnpm](https://pnpm.io) | Gestor de paquetes. El lockfile es `pnpm-lock.yaml`. | `pnpm-lock.yaml` |
+| [Bun](https://bun.sh) | Gestor de paquetes y runtime. El lockfile es `bun.lock`. | `bun.lock` |
 
-Requisitos: **Node.js 22.23.4 o superior** y pnpm.
+Requisitos: **Bun 1.4.5 o superior**.
 
 ## 🔐 Inicio de sesión y roles
 
@@ -29,14 +29,14 @@ Por ahora el sitio no tiene inicio de sesión ni base de datos: se quitó Supaba
 
 Se ejecutan desde la raíz del proyecto:
 
-| Comando                | Acción                                               |
-| :--------------------- | :--------------------------------------------------- |
-| `pnpm install`         | Instala las dependencias                             |
-| `pnpm dev`             | Inicia el servidor de desarrollo en `localhost:4321` |
-| `pnpm build`           | Genera el sitio de producción en `./dist/`           |
-| `pnpm preview`         | Previsualiza el build antes de desplegar             |
-| `pnpm check:agentes`   | Verifica que `AGENTS.md` y `CLAUDE.md` sean idénticos |
-| `pnpm astro ...`       | Ejecuta comandos de la CLI de Astro                  |
+| Comando                 | Acción                                               |
+| :---------------------- | :--------------------------------------------------- |
+| `bun install`           | Instala las dependencias                             |
+| `bun run dev`           | Inicia el servidor de desarrollo en `localhost:4321` |
+| `bun run build`         | Genera el sitio de producción en `./dist/`           |
+| `bun run preview`       | Previsualiza el build antes de desplegar             |
+| `bun run check:agentes` | Verifica que `AGENTS.md` y `CLAUDE.md` sean idénticos |
+| `bun run astro ...`     | Ejecuta comandos de la CLI de Astro                  |
 
 ## 🤖 Agentes de IA
 
@@ -47,15 +47,15 @@ El repo tiene dos archivos con las reglas para agentes, y **deben tener exactame
 
 Para que no se desincronicen:
 
-- `pnpm check:agentes` (`scripts/check-agentes.mjs`) compara ambos archivos.
-- Corre automáticamente antes de `pnpm build` (en el script `prebuild`), así que el build falla si difieren.
+- `bun run check:agentes` (`scripts/check-agentes.mjs`) compara ambos archivos.
+- Corre automáticamente antes de `bun run build` (en el script `prebuild`), así que el build falla si difieren.
 - Para cambiar una regla, editá `CLAUDE.md` y copiá el archivo sobre `AGENTS.md`.
 
 Las reglas principales son:
 
-- Usar siempre **pnpm**. Nunca `npm`, `npx` ni `yarn`.
+- Usar siempre **Bun**. Nunca `pnpm`, `npm`, `npx`, `yarn` ni `node`.
 - Los commits siguen **Conventional Commits en español**, por ejemplo `feat(inicio): agregar la página de inicio`.
-- El servidor de desarrollo se inicia en segundo plano con `pnpm exec astro dev --background`.
+- El servidor de desarrollo se inicia en segundo plano con `bunx astro dev --background`.
 
 ## 📁 Estructura
 
@@ -78,7 +78,7 @@ Las reglas principales son:
 ## 🤝 Contribuir
 
 - Los commits siguen [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/) en español (ver `CLAUDE.md`).
-- Usar siempre `pnpm`; no se versiona `package-lock.json` ni `yarn.lock`.
+- Usar siempre `bun`; no se versiona `pnpm-lock.yaml`, `package-lock.json` ni `yarn.lock`.
 
 ## 🙌 Créditos
 
