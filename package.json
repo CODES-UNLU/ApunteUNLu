@@ -17,6 +17,8 @@
     "prebuild": "bun run check:agentes",
     "build": "bun run --cwd apps/web build",
     "build:api": "dotnet build apps/api",
+    "test": "bun test apps/web",
+    "test:api": "dotnet test apps/api-tests",
     "preview": "bun run --cwd apps/web preview",
     "astro": "bun run --cwd apps/web astro"
   },
