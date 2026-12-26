@@ -1,7 +1,8 @@
 ---
 // Tarjeta con las proporciones de las de "Aulas": unos 300px de ancho y portada de 49:27 (más baja en celular).
 // Va dentro de GrillaAulas: es un <li>.
-import type { ComponentProps, HTMLAttributes } from 'astro/types';
+import type { HTMLAttributes } from 'astro/types';
+import type { Carrera } from '../data/carreras';
 import Icono from './Icono.astro';
 
 interface Props extends HTMLAttributes<'li'> {
@@ -11,12 +12,13 @@ interface Props extends HTMLAttributes<'li'> {
 	detalle: string;
 	/** Clase de color de fondo, por ejemplo `bg-anio-1`. Deshabilitada, va siempre en gris. */
 	fondo?: string;
-	icono?: ComponentProps<typeof Icono>['nombre'];
+	/** Dibujo de la portada. Por defecto, un libro. */
+	icono?: Carrera['icono'];
 	/** Etiqueta sobre la portada. */
 	etiqueta?: string;
 }
 
-const { href, titulo, detalle, fondo: color = 'bg-anio-1', icono = 'material', etiqueta, ...resto } = Astro.props;
+const { href, titulo, detalle, fondo: color = 'bg-anio-1', icono: Dibujo, etiqueta, ...resto } = Astro.props;
 const deshabilitada = !href;
 const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 ---
@@ -38,7 +40,13 @@ const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 		aria-hidden="true"
 	>
 		<div class="absolute inset-0 bg-linear-135 from-white/30 via-transparent to-black/15"></div>
-		<Icono nombre={icono} class="relative size-14 opacity-85 sm:size-20" />
+		{
+			Dibujo ? (
+				<Dibujo class="relative size-14 opacity-85 sm:size-20" stroke-width={1.5} />
+			) : (
+				<Icono nombre="material" class="relative size-14 opacity-85 sm:size-20" />
+			)
+		}
 	</div>
 	{
 		etiqueta && (
@@ -48,11 +56,15 @@ const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 		)
 	}
 
-	<div class="flex-1 px-5 pt-4 pb-4">
-		<h2 class="text-lg leading-snug font-bold">
-			{href ? <a href={href} class="outline-none after:absolute after:inset-0">{titulo}</a> : titulo}
-		</h2>
-		<p class="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400">{detalle}</p>
+	<div class="flex flex-1 items-center gap-4 px-5 py-4 sm:items-start">
+		<!-- Sin portada en celular, el dibujo va al lado del nombre -->
+		{deshabilitada && Dibujo && <Dibujo class="size-8 shrink-0 opacity-70 sm:hidden" stroke-width={1.5} aria-hidden="true" />}
+		<div>
+			<h2 class="text-lg leading-snug font-bold">
+				{href ? <a href={href} class="outline-none after:absolute after:inset-0">{titulo}</a> : titulo}
+			</h2>
+			<p class="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400">{detalle}</p>
+		</div>
 	</div>
 
 	{

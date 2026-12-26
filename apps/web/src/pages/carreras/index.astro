@@ -34,7 +34,7 @@ const listado = grupos
 							href={carrera.centro && `/carreras/${carrera.id}`}
 							titulo={carrera.nombre}
 							detalle={carrera.centro ? `Administra: ${carrera.centro}` : 'Esperando a su centro de estudiantes'}
-							icono="final"
+							icono={carrera.icono}
 							etiqueta={carrera.centro && 'Abierta'}
 							data-tipo={grupo.titulo}
 						/>
