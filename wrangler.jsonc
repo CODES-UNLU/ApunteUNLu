@@ -1,8 +1,14 @@
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
 	"name": "apuntes-unlu",
+	"main": "./apps/web/worker.js",
 	"compatibility_date": "2026-12-26",
 	"assets": {
-		"directory": "./apps/web/dist"
+		"directory": "./apps/web/dist",
+		"binding": "ASSETS",
+		"run_worker_first": ["/api", "/api/*"]
+	},
+	"vars": {
+		"API_ORIGIN": "https://unluapunte.azurewebsites.net"
 	}
 }
