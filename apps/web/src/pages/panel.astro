@@ -4,6 +4,7 @@ import Tarjeta from '../components/Tarjeta.astro';
 import TituloPagina from '../components/TituloPagina.astro';
 import Carreras from '../components/panel/Carreras.astro';
 import Centros from '../components/panel/Centros.astro';
+import Planes from '../components/panel/Planes.astro';
 import Sedes from '../components/panel/Sedes.astro';
 
 // El HTML es público y no tiene datos: la API controla el rol en cada pedido.
@@ -18,6 +19,7 @@ import Sedes from '../components/panel/Sedes.astro';
 		<div id="secciones-panel" hidden class="grid gap-6 [&[hidden]]:hidden">
 			<Centros />
 			<Carreras />
+			<Planes />
 			<Sedes />
 		</div>
 	</div>

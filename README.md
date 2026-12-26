@@ -60,12 +60,12 @@ sudo pacman -S dotnet-sdk-10.0 aspnet-runtime-10.0 aspnet-targeting-pack-10.0
 
 ## 🔐 Inicio de sesión y roles
 
-El ingreso es obligatorio: sin sesión solo se ven `/ingresar` y `/terminos`. Se entra solo con Google, y la sesión la maneja la API con una cookie `HttpOnly`. Al entrar, un modal pide a cada estudiante las carreras que cursa.
+El ingreso es obligatorio: sin sesión solo se ven `/ingresar` y `/terminos`. Se entra solo con Google, y la sesión la maneja la API con una cookie `HttpOnly`. Al entrar, un modal pide a cada estudiante las carreras que cursa y, si lo sabe, el plan de cada una. Las materias se abren en ese plan.
 
 | Rol | Qué puede hacer |
 | :--- | :--- |
 | `estudiante` | Lo recibe toda cuenta nueva |
-| `administrador` | El rango más alto. Desde `/panel` administra las carreras, los centros y las sedes, y asigna la presidencia y la vicepresidencia de cada centro |
+| `administrador` | El rango más alto. Desde `/panel` administra las carreras, sus planes de estudio, los centros y las sedes, y asigna la presidencia y la vicepresidencia de cada centro |
 
 Además, cada centro de estudiantes tiene su presidencia, su vicepresidencia y sus miembros. Las dos primeras invitan y quitan miembros desde `/miembros`. Cada invitación aparece en `/notificaciones` y hay que aceptarla para ser parte del centro. Una carrera está abierta solo si tiene un centro activo a cargo. Un centro puede representar a sus carreras en todas las sedes, como el CODES, o solo en algunas: una carrera puede tener varios centros, según la sede.
 
@@ -134,7 +134,7 @@ Las reglas principales son:
 │   │   ├── public/         # Archivos estáticos (favicon)
 │   │   ├── src/
 │   │   │   ├── components/ # Piezas reutilizables: Header, Navegacion, Tarjeta, Boton, etc.
-│   │   │   ├── data/       # Carreras, planes, materias, equivalencias y tipos de material
+│   │   │   ├── data/       # Carreras, términos y tipos de material
 │   │   │   ├── layouts/    # Layout.astro: estructura común de las páginas
 │   │   │   ├── pages/      # Rutas: cada archivo es una página
 │   │   │   └── styles/     # global.css: fuentes y paleta de colores
@@ -146,7 +146,7 @@ Las reglas principales son:
 │       └── Api.csproj
 ├── packages/
 │   └── shared/             # Tipos TypeScript de las respuestas de la API
-├── docs/
+├── docs/                   # Planes de estudio, instrucciones para cargarlos y decisiones
 ├── scripts/
 │   └── check-agentes.mjs   # Verifica que AGENTS.md y CLAUDE.md sean iguales
 ├── AGENTS.md               # Reglas para agentes de IA

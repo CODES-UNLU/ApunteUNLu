@@ -28,4 +28,6 @@ public class Carrera
     /// Sin un centro activo a cargo, la carrera no está abierta.
     /// </summary>
     public ICollection<Centro> Centros { get; set; } = [];
+
+    public ICollection<PlanEstudio> Planes { get; set; } = [];
 }
