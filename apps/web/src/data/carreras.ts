@@ -30,15 +30,13 @@ import Volleyball from '@lucide/astro/icons/volleyball';
 import { materias as materiasDeSistemas, type MateriaDePlan } from './materias';
 
 export interface Carrera {
-	/** Va en la dirección: /carreras/<id>. Sólo tienen página las carreras abiertas. */
+	/** Va en la dirección: /carreras/<id>. Es el mismo de la base. */
 	id: string;
 	nombre: string;
 	/** Nombre para lugares angostos, como la barra superior. */
 	corto: string;
 	/** Dibujo representativo, de Lucide (lucide.dev). No es un logo oficial. */
 	icono: typeof Tractor;
-	/** Centro de estudiantes que administra los apuntes. Sin centro, la carrera no está abierta. */
-	centro?: string;
 	materias?: MateriaDePlan[];
 }
 
@@ -46,11 +44,9 @@ export interface Carrera {
  * Oferta de pregrado y grado, según unlu.edu.ar (consultado el 25/12/2026):
  * /carreras-pregrado-grado.html y /pregrado.html.
  *
- * El listado que administra el panel está en la base (tabla `Carreras`), y es el que define nombre, tipo y si se
- * muestra. Esto se usa para dibujar la página antes de consultar la API, y para el ícono, el centro y las materias.
- *
- * Para abrir una carrera, su centro de estudiantes tiene que aceptar participar.
- * Recién ahí se completan `centro` y `materias`.
+ * El listado que vale está en la base (tabla `Carreras`) y se administra desde el panel: nombre, tipo, si se muestra
+ * y qué centro la tiene a cargo. Una carrera está abierta sólo si tiene un centro activo. Esto se usa para generar las
+ * páginas y para el ícono y las materias.
  */
 export const grupos: { titulo: string; carreras: Carrera[] }[] = [
 	{
@@ -107,7 +103,6 @@ export const grupos: { titulo: string; carreras: Carrera[] }[] = [
 				icono: CodeXml,
 				nombre: 'Licenciatura en Sistemas de Información',
 				corto: 'Sistemas',
-				centro: 'CODES',
 				materias: materiasDeSistemas,
 			},
 			{ id: 'trabajo-social', icono: Handshake, nombre: 'Licenciatura en Trabajo Social', corto: 'Trabajo Social' },
@@ -176,6 +171,4 @@ export const grupos: { titulo: string; carreras: Carrera[] }[] = [
 	},
 ];
 
-export const carrerasAbiertas = grupos
-	.flatMap((grupo) => grupo.carreras)
-	.filter((carrera) => carrera.centro);
+export const carreras = grupos.flatMap((grupo) => grupo.carreras);

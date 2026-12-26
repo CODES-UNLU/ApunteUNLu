@@ -87,6 +87,103 @@ namespace Api.Data.Migrations
                     b.ToTable("CarrerasCursadas");
                 });
 
+            modelBuilder.Entity("Api.Models.Centro", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("TodasLasSedes")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Centros");
+                });
+
+            modelBuilder.Entity("Api.Models.InvitacionCentro", b =>
+                {
+                    b.Property<string>("CentroId")
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Cargo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreadaEn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CentroId", "UsuarioId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("CentroId", "Cargo")
+                        .IsUnique()
+                        .HasFilter("\"Cargo\" <> 'miembro'");
+
+                    b.ToTable("InvitacionesCentros");
+                });
+
+            modelBuilder.Entity("Api.Models.MiembroCentro", b =>
+                {
+                    b.Property<string>("CentroId")
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Cargo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("CentroId", "UsuarioId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("CentroId", "Cargo")
+                        .IsUnique()
+                        .HasFilter("\"Cargo\" <> 'miembro'");
+
+                    b.ToTable("MiembrosCentros");
+                });
+
+            modelBuilder.Entity("Api.Models.Sede", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Direccion")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Sedes");
+                });
+
             modelBuilder.Entity("Api.Models.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -155,6 +252,36 @@ namespace Api.Data.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("CentrosCarreras", b =>
+                {
+                    b.Property<string>("CentroId")
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("CarreraId")
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("CentroId", "CarreraId");
+
+                    b.HasIndex("CarreraId");
+
+                    b.ToTable("CentrosCarreras");
+                });
+
+            modelBuilder.Entity("CentrosSedes", b =>
+                {
+                    b.Property<string>("CentroId")
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SedeId")
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("CentroId", "SedeId");
+
+                    b.HasIndex("SedeId");
+
+                    b.ToTable("CentrosSedes");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -325,6 +452,74 @@ namespace Api.Data.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("Api.Models.InvitacionCentro", b =>
+                {
+                    b.HasOne("Api.Models.Centro", "Centro")
+                        .WithMany()
+                        .HasForeignKey("CentroId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Centro");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Api.Models.MiembroCentro", b =>
+                {
+                    b.HasOne("Api.Models.Centro", "Centro")
+                        .WithMany("Miembros")
+                        .HasForeignKey("CentroId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Api.Models.Usuario", "Usuario")
+                        .WithMany("Centros")
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Centro");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("CentrosCarreras", b =>
+                {
+                    b.HasOne("Api.Models.Carrera", null)
+                        .WithMany()
+                        .HasForeignKey("CarreraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Api.Models.Centro", null)
+                        .WithMany()
+                        .HasForeignKey("CentroId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CentrosSedes", b =>
+                {
+                    b.HasOne("Api.Models.Centro", null)
+                        .WithMany()
+                        .HasForeignKey("CentroId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Api.Models.Sede", null)
+                        .WithMany()
+                        .HasForeignKey("SedeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -376,11 +571,18 @@ namespace Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Api.Models.Centro", b =>
+                {
+                    b.Navigation("Miembros");
+                });
+
             modelBuilder.Entity("Api.Models.Usuario", b =>
                 {
                     b.Navigation("CarrerasAdministradas");
 
                     b.Navigation("CarrerasCursadas");
+
+                    b.Navigation("Centros");
                 });
 #pragma warning restore 612, 618
         }

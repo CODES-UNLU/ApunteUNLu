@@ -1,10 +1,12 @@
 ---
+import Bell from '@lucide/astro/icons/bell';
 import ChevronRight from '@lucide/astro/icons/chevron-right';
 import CircleUser from '@lucide/astro/icons/circle-user';
 import Moon from '@lucide/astro/icons/moon';
 import Settings from '@lucide/astro/icons/settings';
 import Sun from '@lucide/astro/icons/sun';
 import Upload from '@lucide/astro/icons/upload';
+import UsersRound from '@lucide/astro/icons/users-round';
 
 interface Props {
 	/** Dónde está el usuario. Se muestra en el centro de la barra. */
@@ -64,7 +66,7 @@ const esInicio = Astro.url.pathname === '/';
 					</a>
 				)
 			}
-			<!-- Los tres arrancan ocultos: se muestran al saber si hay sesión -->
+			<!-- Los cinco arrancan ocultos: se muestran al saber si hay sesión -->
 			{
 				navegacion && (
 					<a
@@ -85,6 +87,30 @@ const esInicio = Astro.url.pathname === '/';
 				class="grid size-11 place-items-center rounded transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white lg:size-10 [&[hidden]]:hidden"
 			>
 				<Settings class="size-5" />
+			</a>
+			<a
+				id="ir-a-miembros"
+				href="/miembros"
+				aria-label="Miembros de mi centro"
+				hidden
+				class="grid size-11 place-items-center rounded transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white lg:size-10 [&[hidden]]:hidden"
+			>
+				<UsersRound class="size-5" />
+			</a>
+			<a
+				id="ir-a-notificaciones"
+				href="/notificaciones"
+				aria-label="Notificaciones"
+				hidden
+				class="relative grid size-11 place-items-center rounded transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white lg:size-10 [&[hidden]]:hidden"
+			>
+				<Bell class="size-5" />
+				<span
+					data-cantidad
+					hidden
+					class="absolute top-1 right-1 min-w-4.5 rounded-full bg-white px-1 text-center text-xs leading-4.5 font-bold text-brand-700"
+				>
+				</span>
 			</a>
 			<button
 				id="mi-cuenta"
@@ -110,7 +136,7 @@ const esInicio = Astro.url.pathname === '/';
 </header>
 
 <script>
-	import { esAdministrador, obtenerUsuario } from '../scripts/sesion';
+	import { centrosQueConduce, esAdministrador, obtenerUsuario } from '../scripts/sesion';
 
 	const boton = document.querySelector<HTMLButtonElement>('#cambiar-modo')!;
 	const raiz = document.documentElement;
@@ -129,10 +155,23 @@ const esInicio = Astro.url.pathname === '/';
 	const cuenta = document.querySelector<HTMLButtonElement>('#mi-cuenta')!;
 	cuenta.addEventListener('click', () => window.dispatchEvent(new CustomEvent('apuntes:abrir-carreras')));
 
+	const notificaciones = document.querySelector<HTMLElement>('#ir-a-notificaciones')!;
+	function mostrarPendientes(cantidad: number) {
+		const contador = notificaciones.querySelector<HTMLElement>('[data-cantidad]')!;
+		contador.hidden = cantidad === 0;
+		contador.textContent = String(cantidad);
+		notificaciones.setAttribute('aria-label', cantidad === 0 ? 'Notificaciones' : `Notificaciones: ${cantidad} sin responder`);
+	}
+	window.addEventListener('apuntes:notificaciones', (evento) => mostrarPendientes((evento as CustomEvent<number>).detail));
+
 	obtenerUsuario()
 		.then((usuario) => {
 			document.querySelector('#ingresar')?.toggleAttribute('hidden', !!usuario);
 			document.querySelector<HTMLElement>('#ir-al-panel')!.hidden = !esAdministrador(usuario);
+			document.querySelector<HTMLElement>('#ir-a-miembros')!.hidden =
+				esAdministrador(usuario) || centrosQueConduce(usuario).length === 0; // Los administradores entran desde el panel.
+			notificaciones.hidden = !usuario;
+			mostrarPendientes(usuario?.invitacionesPendientes ?? 0);
 			cuenta.hidden = !usuario;
 		})
 		.catch(() => {

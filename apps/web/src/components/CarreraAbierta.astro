@@ -1,0 +1,45 @@
+---
+// Muestra el contenido sólo si la carrera está abierta: activa y con un centro a cargo, según la base.
+// `[data-centro]` adentro del contenido se completa con el nombre de los centros a cargo.
+import Boton from './Boton.astro';
+import Tarjeta from './Tarjeta.astro';
+
+interface Props {
+	id: string;
+}
+
+const { id } = Astro.props;
+---
+
+<div id="carrera-cerrada" data-carrera={id}>
+	<Tarjeta>
+		<p role="status" class="leading-relaxed">Cargando…</p>
+		<div class="mt-5" hidden><Boton href="/centros">Cómo sumar mi carrera</Boton></div>
+	</Tarjeta>
+</div>
+<div id="carrera-abierta" hidden><slot /></div>
+
+<script>
+	import type { CarreraListada } from '@apunteunlu/shared';
+	import { obtener } from '../scripts/api';
+	import { describirCentros } from '../scripts/centros';
+
+	const cerrada = document.querySelector<HTMLElement>('#carrera-cerrada')!;
+	const abierta = document.querySelector<HTMLElement>('#carrera-abierta')!;
+	const estado = cerrada.querySelector('p')!;
+
+	try {
+		const carreras = await obtener<CarreraListada[]>('/api/carreras');
+		const carrera = carreras.find(({ id }) => id === cerrada.dataset.carrera);
+		if (carrera && carrera.centros.length > 0) {
+			for (const lugar of abierta.querySelectorAll('[data-centro]')) lugar.textContent = describirCentros(carrera.centros);
+			cerrada.hidden = true;
+			abierta.hidden = false;
+		} else {
+			estado.textContent = 'Esta carrera no está abierta. Se abre cuando un centro de estudiantes se hace cargo de sus apuntes.';
+			cerrada.querySelector<HTMLElement>('[hidden]')!.hidden = false;
+		}
+	} catch {
+		estado.textContent = 'No pudimos cargar la carrera. Recargá la página para probar de nuevo.';
+	}
+</script>

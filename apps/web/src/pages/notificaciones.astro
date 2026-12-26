@@ -1,0 +1,127 @@
+---
+// Por ahora las notificaciones son las invitaciones a centros de estudiantes.
+import Layout from '../layouts/Layout.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import TituloPagina from '../components/TituloPagina.astro';
+
+const foco =
+	'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-wait disabled:opacity-60 dark:focus-visible:outline-brand-300';
+---
+
+<Layout title="Notificaciones · Apuntes" ubicacion="Notificaciones">
+	<div class="grid gap-6">
+		<Tarjeta>
+			<TituloPagina>Notificaciones</TituloPagina>
+			<p id="estado-notificaciones" role="status" class="mt-4 leading-relaxed">Cargando…</p>
+		</Tarjeta>
+		<ul id="lista-notificaciones" class="grid gap-4 empty:hidden"></ul>
+	</div>
+
+	<template id="plantilla-invitacion">
+		<li>
+			<Tarjeta>
+				<h2 class="text-lg font-bold break-words"></h2>
+				<p data-fecha class="mt-1 text-sm text-neutral-600 dark:text-neutral-400"></p>
+				<p data-texto role="status" class="mt-3 max-w-prose leading-relaxed"></p>
+				<p data-error role="alert" class="mt-3 font-medium text-anio-5 empty:hidden dark:text-red-300"></p>
+				<div data-acciones class="mt-4 flex flex-col gap-2 sm:flex-row">
+					<button
+						type="button"
+						data-aceptar
+						class={`min-h-11 cursor-pointer rounded-md bg-brand-700 px-5 font-medium text-white transition hover:bg-brand-800 ${foco}`}
+					>
+						Aceptar
+					</button>
+					<button
+						type="button"
+						data-rechazar
+						class={`min-h-11 cursor-pointer rounded-md border border-neutral-300 px-5 font-medium transition hover:bg-neutral-100 dark:border-neutral-600 dark:hover:bg-neutral-800 ${foco}`}
+					>
+						Rechazar
+					</button>
+				</div>
+				<a
+					data-administrar
+					href="/miembros"
+					hidden
+					class={`mt-2 inline-flex min-h-11 items-center font-medium text-brand-700 underline underline-offset-4 dark:text-brand-300 ${foco}`}
+				>
+					Administrar a los miembros
+				</a>
+			</Tarjeta>
+		</li>
+	</template>
+</Layout>
+
+<script>
+	import type { Invitacion } from '@apunteunlu/shared';
+	import { clonar, enviar, obtener } from '../scripts/api';
+
+	const estado = document.querySelector<HTMLElement>('#estado-notificaciones')!;
+	const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-invitacion')!;
+	const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' });
+	const invitaA = {
+		presidencia: 'a ocupar la presidencia',
+		vicepresidencia: 'a ocupar la vicepresidencia',
+		miembro: 'a sumarte como miembro',
+	};
+	let pendientes = 0;
+
+	function mostrarCantidad() {
+		estado.textContent =
+			pendientes === 0
+				? 'No tenés notificaciones pendientes.'
+				: `Tenés ${pendientes} ${pendientes === 1 ? 'invitación' : 'invitaciones'} sin responder.`;
+		window.dispatchEvent(new CustomEvent('apuntes:notificaciones', { detail: pendientes }));
+	}
+
+	function crearTarjeta(invitacion: Invitacion) {
+		const tarjeta = clonar<HTMLElement>(plantilla);
+		const texto = tarjeta.querySelector<HTMLElement>('[data-texto]')!;
+		const error = tarjeta.querySelector<HTMLElement>('[data-error]')!;
+		const acciones = tarjeta.querySelector<HTMLElement>('[data-acciones]')!;
+		const botones = [...acciones.querySelectorAll('button')];
+		const conduce = invitacion.cargo !== 'miembro';
+		const ruta = `/api/invitaciones/${encodeURIComponent(invitacion.centroId)}`;
+
+		tarjeta.querySelector('h2')!.textContent = `El centro ${invitacion.centro} te invita ${invitaA[invitacion.cargo]}`;
+		tarjeta.querySelector('[data-fecha]')!.textContent = fecha.format(new Date(invitacion.creadaEn));
+		texto.textContent = conduce
+			? 'Si aceptás, vas a poder invitar y quitar a los miembros del centro. La otra autoridad del centro va a ver tu mail y tu cargo.'
+			: 'Si aceptás, vas a ser parte del centro que administra los apuntes de su carrera. Su presidencia y su vicepresidencia van a ver tu mail y tu cargo.';
+
+		async function responder(metodo: 'POST' | 'DELETE', destino: string, mensaje: string) {
+			error.textContent = '';
+			for (const boton of botones) boton.disabled = true;
+			const resultado = await enviar(metodo, destino);
+			for (const boton of botones) boton.disabled = false;
+			if (resultado.error) {
+				error.textContent = resultado.error;
+				return false;
+			}
+			acciones.hidden = true;
+			texto.textContent = mensaje;
+			pendientes--;
+			mostrarCantidad();
+			return true;
+		}
+
+		tarjeta.querySelector('[data-aceptar]')!.addEventListener('click', async () => {
+			const aceptada = await responder('POST', `${ruta}/aceptar`, `Listo, ya sos parte del centro ${invitacion.centro}.`);
+			tarjeta.querySelector<HTMLElement>('[data-administrar]')!.hidden = !aceptada || !conduce;
+		});
+		tarjeta
+			.querySelector('[data-rechazar]')!
+			.addEventListener('click', () => responder('DELETE', ruta, 'Rechazaste la invitación.'));
+		return tarjeta;
+	}
+
+	try {
+		const invitaciones = await obtener<Invitacion[]>('/api/invitaciones');
+		pendientes = invitaciones.length;
+		document.querySelector('#lista-notificaciones')!.replaceChildren(...invitaciones.map(crearTarjeta));
+		mostrarCantidad();
+	} catch {
+		estado.textContent = 'No pudimos cargar tus notificaciones. Recargá la página para probar de nuevo.';
+	}
+</script>

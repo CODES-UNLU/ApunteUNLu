@@ -1,0 +1,44 @@
+---
+// Listado de los centros activos, con sus carreras y sedes. Sale de la base.
+---
+
+<div data-centros-afiliados>
+	<p role="status" class="text-neutral-600 dark:text-neutral-400">Cargando…</p>
+	<ul class="space-y-2"></ul>
+	<template>
+		<li
+			class="relative rounded-md bg-white py-2.5 pr-3.5 pl-5.5 shadow-xs before:absolute before:inset-y-2.5 before:left-2 before:w-1 before:rounded before:bg-brand-700 dark:bg-noche-superficie dark:before:bg-brand-400"
+		>
+			<p data-nombre class="text-sm font-bold"></p>
+			<p data-carreras class="mt-0.5 text-sm text-neutral-600 empty:hidden dark:text-neutral-400"></p>
+			<p data-sedes class="mt-0.5 text-sm text-neutral-600 empty:hidden dark:text-neutral-400"></p>
+		</li>
+	</template>
+</div>
+
+<script>
+	import type { CentroAfiliado } from '@apunteunlu/shared';
+	import { clonar, obtener } from '../scripts/api';
+
+	for (const bloque of document.querySelectorAll('[data-centros-afiliados]')) {
+		const estado = bloque.querySelector('p')!;
+		const plantilla = bloque.querySelector('template')!;
+		try {
+			const centros = await obtener<CentroAfiliado[]>('/api/centros');
+			estado.textContent = 'Todavía no hay centros afiliados.';
+			estado.hidden = centros.length > 0;
+			bloque.querySelector('ul')!.replaceChildren(
+				...centros.map((centro) => {
+					const item = clonar<HTMLElement>(plantilla);
+					item.querySelector('[data-nombre]')!.textContent = centro.nombre;
+					item.querySelector('[data-carreras]')!.textContent = centro.carreras.join(', ');
+					item.querySelector('[data-sedes]')!.textContent =
+						centro.todasLasSedes ? 'En todas las sedes' : centro.sedes.join(', ');
+					return item;
+				}),
+			);
+		} catch {
+			estado.textContent = 'No pudimos cargar los centros.';
+		}
+	}
+</script>

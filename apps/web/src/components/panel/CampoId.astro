@@ -1,0 +1,24 @@
+---
+// Identificador de una carrera, un centro o una sede nuevos.
+import { campo, nota } from './estilos';
+
+interface Props {
+	ejemplo: string;
+}
+
+const { ejemplo } = Astro.props;
+---
+
+<label>
+	Identificador
+	<input
+		name="id"
+		required
+		maxlength="64"
+		pattern="[a-z0-9]+(-[a-z0-9]+)*"
+		title="Minúsculas sin tildes, números y guiones"
+		autocapitalize="none"
+		class={campo}
+	/>
+	<span class={`mt-1 block ${nota}`}>Minúsculas sin tildes, por ejemplo {ejemplo}. No se puede cambiar.</span>
+</label>

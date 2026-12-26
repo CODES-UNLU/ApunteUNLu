@@ -1,13 +1,14 @@
 ---
 import type { GetStaticPaths } from 'astro';
 import Layout from '../../../layouts/Layout.astro';
+import CarreraAbierta from '../../../components/CarreraAbierta.astro';
 import GrillaMaterias from '../../../components/GrillaMaterias.astro';
 import TituloPagina from '../../../components/TituloPagina.astro';
-import { carrerasAbiertas, type Carrera } from '../../../data/carreras';
+import { carreras, type Carrera } from '../../../data/carreras';
 
-// Sólo las carreras con un centro a cargo tienen página.
+// Todas tienen página, así se abren desde el panel. CarreraAbierta oculta el contenido de las cerradas.
 export const getStaticPaths = (() =>
-	carrerasAbiertas.map((carrera) => ({ params: { carrera: carrera.id }, props: { carrera } }))) satisfies GetStaticPaths;
+	carreras.map((carrera) => ({ params: { carrera: carrera.id }, props: { carrera } }))) satisfies GetStaticPaths;
 
 interface Props {
 	carrera: Carrera;
@@ -22,9 +23,17 @@ const { carrera } = Astro.props;
 	volver={{ texto: 'Carreras', href: '/carreras' }}
 	description={`Apuntes, parciales y finales de ${carrera.nombre}. Sitio no oficial.`}
 >
-	<div class="mb-5">
-		<TituloPagina>{carrera.nombre}</TituloPagina>
-		<p class="mt-3 text-neutral-600 dark:text-neutral-400">Administra los apuntes: {carrera.centro}.</p>
-	</div>
-	<GrillaMaterias carrera={carrera} materias={carrera.materias ?? []} />
+	<CarreraAbierta id={carrera.id}>
+		<div class="mb-5">
+			<TituloPagina>{carrera.nombre}</TituloPagina>
+			<p class="mt-3 text-neutral-600 dark:text-neutral-400">Administra los apuntes: <span data-centro></span>.</p>
+		</div>
+		{
+			carrera.materias ? (
+				<GrillaMaterias carrera={carrera} materias={carrera.materias} />
+			) : (
+				<p>Todavía no cargamos las materias de esta carrera.</p>
+			)
+		}
+	</CarreraAbierta>
 </Layout>

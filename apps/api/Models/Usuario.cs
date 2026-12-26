@@ -13,4 +13,6 @@ public class Usuario : IdentityUser<Guid>
     public ICollection<AdministradorCarrera> CarrerasAdministradas { get; set; } = [];
 
     public ICollection<CarreraCursada> CarrerasCursadas { get; set; } = [];
+
+    public ICollection<MiembroCentro> Centros { get; set; } = [];
 }

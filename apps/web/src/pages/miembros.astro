@@ -1,0 +1,178 @@
+---
+// Miembros de un centro. La usan su presidencia y vicepresidencia, y los administradores generales,
+// que además asignan esos dos cargos. La API controla el permiso en cada pedido.
+import Layout from '../layouts/Layout.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import TituloPagina from '../components/TituloPagina.astro';
+import TituloSeccion from '../components/TituloSeccion.astro';
+import Guardar from '../components/panel/Guardar.astro';
+import { campo, lista, nota } from '../components/panel/estilos';
+---
+
+<Layout title="Miembros del centro · Apuntes" ubicacion="Miembros del centro">
+	<div class="grid gap-6">
+		<Tarjeta>
+			<TituloPagina>Miembros del centro</TituloPagina>
+			<p id="estado-miembros" role="status" class="mt-4 max-w-prose leading-relaxed">Comprobando tu cuenta…</p>
+			<label id="elegir-centro" hidden class="mt-4 block max-w-md">
+				Centro
+				<select class={campo}></select>
+			</label>
+		</Tarjeta>
+
+		<div id="administrar-miembros" hidden class="grid gap-6 [&[hidden]]:hidden">
+			<Tarjeta>
+				<TituloSeccion>Invitar a alguien</TituloSeccion>
+				<form id="sumar-miembro" class="mt-4 grid gap-4 sm:grid-cols-2">
+					<label>
+						Mail de su cuenta de Google
+						<input type="email" name="email" required maxlength="256" autocomplete="off" class={campo} />
+						<span class={`mt-1 block ${nota}`}>Tiene que haber entrado a Apuntes al menos una vez. La invitación le aparece en sus notificaciones.</span>
+					</label>
+					<label data-solo-administrador hidden>
+						Cargo
+						<select name="cargo" class={campo}>
+							<option value="miembro">Miembro</option>
+							<option value="presidencia">Presidencia</option>
+							<option value="vicepresidencia">Vicepresidencia</option>
+						</select>
+						<span class={`mt-1 block ${nota}`}>Si ya es parte del centro, le cambia el cargo.</span>
+					</label>
+					<Guardar>Invitar</Guardar>
+				</form>
+			</Tarjeta>
+			<Tarjeta>
+				<TituloSeccion>Miembros</TituloSeccion>
+				<p id="sin-miembros" class="mt-4">Todavía no hay miembros cargados.</p>
+				<p id="error-miembros" role="alert" class="mt-4 font-medium text-anio-5 empty:hidden dark:text-red-300"></p>
+				<ul id="lista-miembros" class={lista}></ul>
+			</Tarjeta>
+		</div>
+	</div>
+
+	<template id="plantilla-miembro">
+		<li class="flex items-center gap-3 py-2">
+			<div class="min-w-0 flex-1">
+				<p data-email class="font-medium break-words"></p>
+				<p data-cargo class={nota}></p>
+			</div>
+			<button
+				type="button"
+				class="min-h-11 shrink-0 cursor-pointer rounded-md border border-neutral-300 px-4 font-medium transition hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:cursor-wait disabled:opacity-60 dark:border-neutral-600 dark:hover:bg-neutral-800 dark:focus-visible:outline-brand-300"
+			>
+				Quitar
+			</button>
+		</li>
+	</template>
+</Layout>
+
+<script>
+	import type { Miembro } from '@apunteunlu/shared';
+	import { clonar, enviar, enviarFormulario, obtener } from '../scripts/api';
+	import { centrosQueConduce, esAdministrador, obtenerUsuario } from '../scripts/sesion';
+
+	const estado = document.querySelector<HTMLElement>('#estado-miembros')!;
+	const elegir = document.querySelector<HTMLElement>('#elegir-centro')!;
+	const selector = elegir.querySelector('select')!;
+	const contenido = document.querySelector<HTMLElement>('#administrar-miembros')!;
+	const formulario = document.querySelector<HTMLFormElement>('#sumar-miembro')!;
+	const listado = document.querySelector<HTMLElement>('#lista-miembros')!;
+	const error = document.querySelector<HTMLElement>('#error-miembros')!;
+	const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-miembro')!;
+	const textos = { presidencia: 'Presidencia', vicepresidencia: 'Vicepresidencia', miembro: 'Miembro' };
+	let administrador = false;
+
+	const ruta = () => `/api/centros/${encodeURIComponent(selector.value)}/miembros`;
+
+	async function listar() {
+		const centro = selector.value;
+		const miembros = await obtener<Miembro[]>(ruta());
+		if (centro !== selector.value) return; // Se eligió otro centro mientras cargaba.
+		error.textContent = '';
+		document.querySelector<HTMLElement>('#sin-miembros')!.hidden = miembros.length > 0;
+		listado.replaceChildren(
+			...miembros.map((miembro) => {
+				const fila = clonar<HTMLElement>(plantilla);
+				fila.querySelector('[data-email]')!.textContent = miembro.email;
+				fila.querySelector('[data-cargo]')!.textContent = miembro.pendiente
+					? `${textos[miembro.cargo]}, invitación pendiente`
+					: textos[miembro.cargo];
+				const quitar = fila.querySelector('button')!;
+				if (miembro.pendiente) quitar.textContent = 'Cancelar';
+				quitar.setAttribute(
+					'aria-label',
+					miembro.pendiente ? `Cancelar la invitación de ${miembro.email}` : `Quitar a ${miembro.email}`,
+				);
+				quitar.hidden = miembro.cargo !== 'miembro' && !administrador;
+				// El primer toque pide confirmar y el segundo quita.
+				quitar.addEventListener('click', async () => {
+					if (!quitar.dataset.confirmar) {
+						quitar.dataset.confirmar = '1';
+						quitar.textContent = 'Confirmar';
+						quitar.setAttribute('aria-label', `Confirmar: ${miembro.pendiente ? 'cancelar la invitación de' : 'quitar a'} ${miembro.email}`);
+						return;
+					}
+					quitar.disabled = true;
+					const resultado = await enviar('DELETE', `${ruta()}/${miembro.usuarioId}`);
+					quitar.disabled = false;
+					if (resultado.error) error.textContent = resultado.error;
+					else await listarOAvisar();
+				});
+				return fila;
+			}),
+		);
+	}
+
+	async function listarOAvisar() {
+		try {
+			await listar();
+			contenido.hidden = false;
+		} catch {
+			contenido.hidden = true;
+			estado.textContent = 'No pudimos cargar los miembros. Recargá la página para probar de nuevo.';
+		}
+	}
+
+	formulario.addEventListener('submit', async (evento) => {
+		evento.preventDefault();
+		const datos = new FormData(formulario);
+		const guardado = await enviarFormulario<Miembro>(
+			formulario,
+			'POST',
+			ruta(),
+			{ email: datos.get('email'), cargo: administrador ? datos.get('cargo') : 'miembro' },
+			'Listo.',
+		);
+		if (!guardado) return;
+		formulario.reset();
+		await listarOAvisar();
+	});
+
+	selector.addEventListener('change', listarOAvisar);
+
+	try {
+		const usuario = await obtenerUsuario();
+		administrador = esAdministrador(usuario);
+		const centros: { id: string; nombre: string }[] = administrador
+			? await obtener('/api/centros/todos')
+			: centrosQueConduce(usuario);
+
+		if (centros.length === 0) {
+			estado.textContent = administrador
+				? 'Todavía no hay centros. Agregá uno desde el panel.'
+				: 'Solo la presidencia y la vicepresidencia de un centro pueden administrar a sus miembros.';
+		} else {
+			selector.replaceChildren(...centros.map((centro) => new Option(centro.nombre, centro.id)));
+			const pedido = new URLSearchParams(location.search).get('centro');
+			if (centros.some((centro) => centro.id === pedido)) selector.value = pedido!;
+			elegir.hidden = false;
+			estado.textContent = administrador
+				? 'La presidencia y la vicepresidencia administran al resto de los miembros de su centro.'
+				: 'Podés invitar y quitar miembros. La presidencia y la vicepresidencia las asigna la administración de Apuntes.';
+			formulario.querySelector<HTMLElement>('[data-solo-administrador]')!.hidden = !administrador;
+			await listarOAvisar();
+		}
+	} catch {
+		estado.textContent = 'No pudimos cargar tu centro. Recargá la página para probar de nuevo.';
+	}
+</script>

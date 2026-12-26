@@ -65,7 +65,9 @@ El ingreso es obligatorio: sin sesión solo se ven `/ingresar` y `/terminos`. Se
 | Rol | Qué puede hacer |
 | :--- | :--- |
 | `estudiante` | Lo recibe toda cuenta nueva |
-| `administrador` | El rango más alto. Administra las carreras desde `/panel` |
+| `administrador` | El rango más alto. Desde `/panel` administra las carreras, los centros y las sedes, y asigna la presidencia y la vicepresidencia de cada centro |
+
+Además, cada centro de estudiantes tiene su presidencia, su vicepresidencia y sus miembros. Las dos primeras invitan y quitan miembros desde `/miembros`. Cada invitación aparece en `/notificaciones` y hay que aceptarla para ser parte del centro. Una carrera está abierta solo si tiene un centro activo a cargo. Un centro puede representar a sus carreras en todas las sedes, como el CODES, o solo en algunas: una carrera puede tener varios centros, según la sede.
 
 El rol `administrador` se asigna a mano en la base, a una cuenta que ya haya entrado alguna vez. Después, esa persona tiene que cerrar sesión y volver a entrar:
 

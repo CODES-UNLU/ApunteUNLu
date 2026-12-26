@@ -1,0 +1,93 @@
+---
+import Tarjeta from '../Tarjeta.astro';
+import TituloSeccion from '../TituloSeccion.astro';
+import CampoId from './CampoId.astro';
+import Guardar from './Guardar.astro';
+import { alta, campo, casilla, lista, nota, resumen } from './estilos';
+---
+
+<Tarjeta id="panel-sedes">
+	<TituloSeccion>Sedes</TituloSeccion>
+	<p class="mt-4 max-w-prose leading-relaxed">Se asignan a los centros. Las inactivas no se muestran.</p>
+	<details class={alta}>
+		<summary class={resumen}>Agregar una sede</summary>
+		<form data-alta class="grid gap-4 pt-2 pb-4 sm:grid-cols-2">
+			<label>Nombre<input name="nombre" required maxlength="200" class={campo} /></label>
+			<label>Dirección<input name="direccion" required maxlength="300" class={campo} /></label>
+			<CampoId ejemplo="san-miguel" />
+			<Guardar>Agregar</Guardar>
+		</form>
+	</details>
+	<ul class={lista}></ul>
+	<template>
+		<li>
+			<details>
+				<summary class={resumen}>
+					<span data-nombre></span> <span data-inactiva class={`ml-1 ${nota}`}>(inactiva)</span>
+				</summary>
+				<form class="grid gap-4 pt-2 pb-5 sm:grid-cols-2">
+					<label>Nombre<input name="nombre" required maxlength="200" class={campo} /></label>
+					<label>Dirección<input name="direccion" required maxlength="300" class={campo} /></label>
+					<label class={casilla}>
+						<input type="checkbox" name="activa" class="size-5 shrink-0 accent-brand-700" /> Activa
+					</label>
+					<Guardar>Guardar cambios</Guardar>
+				</form>
+			</details>
+		</li>
+	</template>
+</Tarjeta>
+
+<script>
+	import type { Sede } from '@apunteunlu/shared';
+	import { clonar, enviarFormulario, obtener } from '../../scripts/api';
+	import { avisar, secciones, valor } from '../../scripts/panel';
+
+	const seccion = document.querySelector<HTMLElement>('#panel-sedes')!;
+	const listado = seccion.querySelector('ul')!;
+	const plantilla = seccion.querySelector('template')!;
+	const alta = seccion.querySelector<HTMLFormElement>('[data-alta]')!;
+	let sedes: Sede[] = [];
+
+	function crearFila(sede: Sede) {
+		const fila = clonar<HTMLElement>(plantilla);
+		const formulario = fila.querySelector('form')!;
+		const mostrar = (datos: Sede) => {
+			fila.querySelector('[data-nombre]')!.textContent = datos.nombre;
+			fila.querySelector<HTMLElement>('[data-inactiva]')!.hidden = datos.activa;
+			formulario.querySelector<HTMLInputElement>('[name="nombre"]')!.value = datos.nombre;
+			formulario.querySelector<HTMLInputElement>('[name="direccion"]')!.value = datos.direccion;
+			formulario.querySelector<HTMLInputElement>('[name="activa"]')!.checked = datos.activa;
+		};
+		mostrar(sede);
+		formulario.addEventListener('submit', async (evento) => {
+			evento.preventDefault();
+			const guardada = await enviarFormulario<Sede>(formulario, 'PUT', `/api/sedes/${encodeURIComponent(sede.id)}`, {
+				nombre: valor(formulario, 'nombre'),
+				direccion: valor(formulario, 'direccion'),
+				activa: new FormData(formulario).has('activa'),
+			});
+			if (!guardada) return;
+			mostrar(guardada);
+			sedes = sedes.map((otra) => (otra.id === guardada.id ? guardada : otra));
+			avisar('sedes', sedes);
+		});
+		return fila;
+	}
+
+	alta.addEventListener('submit', async (evento) => {
+		evento.preventDefault();
+		const creada = await enviarFormulario<Sede>(alta, 'POST', '/api/sedes', Object.fromEntries(new FormData(alta)));
+		if (!creada) return;
+		alta.reset();
+		listado.prepend(crearFila(creada));
+		sedes = [...sedes, creada];
+		avisar('sedes', sedes);
+	});
+
+	secciones.push(async () => {
+		sedes = await obtener<Sede[]>('/api/sedes');
+		listado.replaceChildren(...sedes.map(crearFila));
+		avisar('sedes', sedes);
+	});
+</script>

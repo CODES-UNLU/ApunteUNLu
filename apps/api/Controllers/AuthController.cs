@@ -102,9 +102,20 @@ public class AuthController(
             return Unauthorized();
 
         var roles = await userManager.GetRolesAsync(usuario);
-        var carreras = await dbContext.AdministradoresCarreras
-            .Where(ac => ac.UsuarioId == usuario.Id)
-            .Select(ac => ac.CarreraId)
+        var centros = await dbContext.MiembrosCentros
+            .Where(m => m.UsuarioId == usuario.Id && m.Centro.Activo)
+            .OrderBy(m => m.Centro.Nombre)
+            .Select(m => new CentroDelUsuarioDto(m.CentroId, m.Centro.Nombre, m.Cargo))
+            .ToListAsync(cancellationToken);
+
+        var invitaciones = await dbContext.InvitacionesCentros
+            .CountAsync(i => i.UsuarioId == usuario.Id && i.Centro.Activo, cancellationToken);
+
+        // Asignadas una por una, o por ser parte de un centro que las tiene a cargo.
+        var carreras = await dbContext.Carreras
+            .Where(c => dbContext.AdministradoresCarreras.Any(ac => ac.UsuarioId == usuario.Id && ac.CarreraId == c.Id)
+                || c.Centros.Any(x => x.Activo && x.Miembros.Any(m => m.UsuarioId == usuario.Id)))
+            .Select(c => c.Id)
             .OrderBy(id => id)
             .ToListAsync(cancellationToken);
 
@@ -119,7 +130,9 @@ public class AuthController(
             usuario.Email ?? string.Empty,
             roles.ToList(),
             carreras,
-            cursadas);
+            cursadas,
+            centros,
+            invitaciones);
     }
 
     /// <summary>

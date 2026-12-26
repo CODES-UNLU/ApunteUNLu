@@ -42,7 +42,7 @@ public class CarrerasController(AppDbContext dbContext) : ControllerBase
         dbContext.Carreras.Add(carrera);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return StatusCode(StatusCodes.Status201Created, ADto(carrera));
+        return StatusCode(StatusCodes.Status201Created, await Obtener(carrera.Id, cancellationToken));
     }
 
     [Authorize(Roles = Roles.Administrador)]
@@ -63,7 +63,7 @@ public class CarrerasController(AppDbContext dbContext) : ControllerBase
         carrera.Activa = datos.Activa!.Value;
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return ADto(carrera);
+        return await Obtener(carrera.Id, cancellationToken);
     }
 
     private ObjectResult TipoInvalido() =>
@@ -72,8 +72,14 @@ public class CarrerasController(AppDbContext dbContext) : ControllerBase
     private static Task<List<CarreraDto>> Consultar(IQueryable<Carrera> carreras, CancellationToken cancellationToken) =>
         carreras
             .OrderBy(c => c.Nombre)
-            .Select(c => new CarreraDto(c.Id, c.Nombre, c.Corto, c.Tipo, c.Activa))
+            .Select(c => new CarreraDto(
+                c.Id, c.Nombre, c.Corto, c.Tipo, c.Activa,
+                c.Centros.Where(x => x.Activo).OrderBy(x => x.Nombre).Select(x => new CentroACargoDto(
+                    x.Nombre,
+                    x.TodasLasSedes,
+                    x.Sedes.Where(s => s.Activa).OrderBy(s => s.Nombre).Select(s => s.Nombre).ToList())).ToList()))
             .ToListAsync(cancellationToken);
 
-    private static CarreraDto ADto(Carrera c) => new(c.Id, c.Nombre, c.Corto, c.Tipo, c.Activa);
+    private async Task<CarreraDto> Obtener(string id, CancellationToken cancellationToken) =>
+        (await Consultar(dbContext.Carreras.Where(c => c.Id == id), cancellationToken)).Single();
 }

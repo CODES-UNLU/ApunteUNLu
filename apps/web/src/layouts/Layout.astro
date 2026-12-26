@@ -91,7 +91,7 @@ const {
 		<Header ubicacion={ubicacion} volver={volver} navegacion={navegacion} />
 		{navegacion && <Navegacion />}
 		<!-- El espacio de abajo (celular) y de la izquierda (escritorio) es el lugar de la navegación fija -->
-		<div class:list={navegacion && 'pb-20 lg:pb-0 lg:pl-14'}>
+		<div class:list={{ 'pb-20 lg:pb-0 lg:pl-14': navegacion }}>
 			<div class="mx-auto max-w-[110rem] px-3 pt-6 sm:px-5">
 				<main>
 					<slot />
