@@ -10,7 +10,7 @@ Guía para quien mantenga o consulte los planes de la Licenciatura en Sistemas y
 | Equivalencias | `src/data/equivalencias.json` | Mapeo del plan 17.14 hacia el 17.13. Ver las reglas abajo. |
 | Optativas | `src/data/optativasData.json` | Oferta complementaria. No pertenece a un plan. |
 | Estructura de cada JSON | `src/data/README.md` | Campos, tipos y ejemplos. |
-| Esquema en la base | `supabase/migrations/20261012130000_carreras_planes_materias.sql` | Tablas `carreras`, `planes_estudio`, `materias`, `planes_materias` y `materias_equivalentes`. |
+| Esquema de base de datos | [`logica-actual.md`](logica-actual.md) | Modelo de la etapa con Supabase, ya eliminada. Referencia para la próxima base. |
 
 Las fuentes oficiales son las páginas de la UNLu: [plan 17.14](https://www.unlu.edu.ar/carg-sistemas.html) y [plan 17.13](https://www.unlu.edu.ar/carg-sistemas-1713.html). Si el JSON y la web difieren, manda la web y hay que corregir el JSON.
 
@@ -31,11 +31,11 @@ Algunas entradas no tienen código oficial en la web. Usan códigos internos, co
 - Plan 17.13: `OP1`, `OP2`, `OP3` (optativas I, II y III).
 - Plan 17.14: `PSTC-1714` (Prácticas Socio-Técnico-Culturales), `AO-1714` (Actividades Optativas), `TES-1714` (Tesina de Grado).
 
-La base de datos debe usar estos mismos códigos, para que coincidan con la app.
+Si se vuelve a usar una base de datos, debe tener estos mismos códigos, para que coincidan con la app.
 
 ## Entradas rotas en `equivalencias.json`
 
-Estas cuatro entradas apuntan a códigos que no existen en el plan correspondiente. **No se cargan en Supabase** (la migración `20261012140000_planes_licenciatura_sistemas.sql` las omite). Hay que corregirlas en el JSON y después actualizar la migración; no conviene adivinar a qué materia apuntaban:
+Estas cuatro entradas apuntan a códigos que no existen en el plan correspondiente. Hay que corregirlas en el JSON; no conviene adivinar a qué materia apuntaban:
 
 - Clave `11419` (no existe en el 17.14). Valores: `11412`, `11417`.
 - Clave `21279` con origen `21240` (no existe en el 17.13).

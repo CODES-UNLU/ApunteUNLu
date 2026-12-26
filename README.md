@@ -17,38 +17,13 @@ Proyecto desarrollado por el **CODES** (Centro Organizado de Estudiantes de Sist
 | [Astro](https://astro.build) 7 | Framework del sitio. Genera páginas estáticas en `dist/`. | `src/pages/`, `src/layouts/` |
 | [Tailwind CSS](https://tailwindcss.com) 4 (vía `@tailwindcss/vite`) | Estilos con clases utilitarias. La paleta y las fuentes se definen como tokens en `@theme`. | `src/styles/global.css` |
 | [Literata](https://fonts.google.com/specimen/Literata) y [Public Sans](https://fonts.google.com/specimen/Public+Sans) | Tipografía de títulos (serif) y de texto (sans), desde Google Fonts. | `src/layouts/Layout.astro` |
-| [Supabase](https://supabase.com) (`@supabase/supabase-js`) | Autenticación de usuarios con Google. | `src/lib/supabase.ts`, `src/lib/sesion.ts` |
 | [pnpm](https://pnpm.io) | Gestor de paquetes. El lockfile es `pnpm-lock.yaml`. | `pnpm-lock.yaml` |
 
 Requisitos: **Node.js 22.12 o superior** y pnpm.
 
-## 🔐 Inicio de sesión
+## 🔐 Inicio de sesión y roles
 
-Ver el material y subir apuntes requiere iniciar sesión **con Google** (no hay otros proveedores). Antes de entrar a esas secciones se abre un modal de inicio de sesión.
-
-Para configurarlo:
-
-1. Copiar `.env.example` a `.env` y completar `PUBLIC_SUPABASE_URL` y `PUBLIC_SUPABASE_ANON_KEY` (Project Settings > API en Supabase).
-2. En Supabase, habilitar sólo el proveedor **Google** (Authentication > Sign In / Providers). Deshabilitar el resto.
-3. En Authentication > URL Configuration, agregar a *Redirect URLs* la URL local (`http://localhost:4321/**`) y la de producción.
-4. En GitHub, cargar los secretos `PUBLIC_SUPABASE_URL` y `PUBLIC_SUPABASE_ANON_KEY` para el deploy.
-
-## 👥 Roles
-
-Cada cuenta tiene un rol en la tabla `perfiles`:
-
-- **`estudiante`**: el rol por defecto. Se asigna solo al crear la cuenta.
-- **`administrador`**: ve el botón **Panel** del navbar y la página `/panel`.
-
-Para dar el rol de administrador, en el SQL editor de Supabase:
-
-```sql
-update public.perfiles
-set rol = 'administrador'
-where id = (select id from auth.users where email = 'correo@ejemplo.com');
-```
-
-El cliente no puede cambiar el rol: sólo lo lee de su propia fila.
+Por ahora el sitio no tiene inicio de sesión ni base de datos: se quitó Supabase para pasar a otra arquitectura. Las reglas de acceso, los roles y el modelo de datos que tiene que respetar el reemplazo están en [`docs/logica-actual.md`](docs/logica-actual.md).
 
 ## 🧞 Comandos
 
