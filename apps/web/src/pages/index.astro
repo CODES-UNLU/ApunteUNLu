@@ -2,7 +2,6 @@
 import Layout from '../layouts/Layout.astro';
 import AvisoNoOficial from '../components/AvisoNoOficial.astro';
 import Boton from '../components/Boton.astro';
-import Icono from '../components/Icono.astro';
 import Tarjeta from '../components/Tarjeta.astro';
 import TituloPagina from '../components/TituloPagina.astro';
 import TituloSeccion from '../components/TituloSeccion.astro';
@@ -54,10 +53,10 @@ const pasos = [
 			<TituloSeccion>Tres tipos de material</TituloSeccion>
 			<ul class="mt-5 grid gap-6 md:grid-cols-3">
 				{
-					tipos.map((tipo) => (
+					tipos.map(({ icono: Dibujo, ...tipo }) => (
 						<li class="flex gap-4">
 							<span class="grid size-12 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
-								<Icono nombre={tipo.icono} />
+								<Dibujo />
 							</span>
 							<div>
 								<h3 class="font-bold">{tipo.titulo}</h3>

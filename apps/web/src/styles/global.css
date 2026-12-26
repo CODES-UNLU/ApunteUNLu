@@ -79,3 +79,10 @@
 .sin-aceptar body > :not(#modal-terminos) {
   display: none !important;
 }
+
+/* Los íconos no se achican cuando el texto de al lado es largo. */
+@layer base {
+  .lucide {
+    flex-shrink: 0;
+  }
+}

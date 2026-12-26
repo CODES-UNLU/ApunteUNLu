@@ -1,5 +1,8 @@
 ---
-import Icono from './Icono.astro';
+import ChevronRight from '@lucide/astro/icons/chevron-right';
+import Moon from '@lucide/astro/icons/moon';
+import Sun from '@lucide/astro/icons/sun';
+import Upload from '@lucide/astro/icons/upload';
 
 interface Props {
 	/** Dónde está el usuario. Se muestra en el centro de la barra. */
@@ -38,7 +41,7 @@ const esInicio = Astro.url.pathname === '/';
 						>
 							{volver.texto}
 						</a>
-						<Icono nombre="flecha" class="size-3 opacity-60" />
+						<ChevronRight class="size-3 opacity-60" />
 					</>
 				)
 			}
@@ -50,7 +53,7 @@ const esInicio = Astro.url.pathname === '/';
 				href="/subir"
 				class="hidden h-9 items-center gap-2 rounded bg-white/15 px-3.5 text-sm font-medium transition hover:bg-white/25 lg:inline-flex focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
 			>
-				<Icono nombre="subir" class="size-4" />
+				<Upload class="size-4" />
 				Subir material
 			</a>
 			<button
@@ -60,8 +63,8 @@ const esInicio = Astro.url.pathname === '/';
 				aria-pressed="false"
 				class="grid size-11 cursor-pointer place-items-center rounded transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white lg:size-10"
 			>
-				<Icono nombre="sol" class="size-5 dark:hidden" />
-				<Icono nombre="luna" class="hidden size-5 dark:block" />
+				<Sun class="size-5 dark:hidden" />
+				<Moon class="hidden size-5 dark:block" />
 			</button>
 		</div>
 	</div>

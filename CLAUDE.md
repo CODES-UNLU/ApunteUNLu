@@ -39,6 +39,11 @@ Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en 
 - No usar el escudo, el logo ni imágenes de la UNLu.
 - El centro de estudiantes se escribe **CODES**, nunca `CODES++`.
 
+### Íconos: Lucide
+
+- Usar siempre los íconos de `@lucide/astro`, importados de a uno: `import House from '@lucide/astro/icons/house'`. No dibujar SVG a mano ni sumar otra librería.
+- Son decorativos: el texto accesible va en el enlace o botón.
+
 ### Gestor de paquetes y runtime: Bun
 
 - Usar **siempre `bun`** para instalar dependencias, ejecutar scripts y gestionar paquetes.

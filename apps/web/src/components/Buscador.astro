@@ -1,5 +1,5 @@
 ---
-import Icono from './Icono.astro';
+import Search from '@lucide/astro/icons/search';
 
 interface Props {
 	etiqueta: string;
@@ -23,6 +23,6 @@ const { etiqueta, class: clase } = Astro.props;
 		class="min-w-0 flex-1 px-3 outline-none placeholder:text-neutral-500 dark:placeholder:text-neutral-400"
 	/>
 	<span class="grid w-11 place-items-center bg-brand-700 text-white">
-		<Icono nombre="buscar" class="size-5" />
+		<Search class="size-5" />
 	</span>
 </div>

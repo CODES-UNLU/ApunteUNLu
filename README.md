@@ -20,7 +20,7 @@ Proyecto desarrollado por el **CODES** (Centro Organizado de Estudiantes de Sist
 | [Astro](https://astro.build) 7 | Framework del sitio. Genera páginas estáticas en `apps/web/dist/`. | `apps/web/src/pages/`, `apps/web/src/layouts/` |
 | [Tailwind CSS](https://tailwindcss.com) 4 (vía `@tailwindcss/vite`) | Estilos con clases utilitarias. La paleta y las fuentes se definen como tokens en `@theme`. | `apps/web/src/styles/global.css` |
 | [Roboto](https://fonts.google.com/specimen/Roboto) y [Roboto Condensed](https://fonts.google.com/specimen/Roboto+Condensed) | Tipografía de texto y de títulos, desde Google Fonts. | `apps/web/src/layouts/Layout.astro` |
-| [Lucide](https://lucide.dev) (vía `@lucide/astro`) | Íconos de las carreras. | `apps/web/src/data/carreras.ts` |
+| [Lucide](https://lucide.dev) (vía `@lucide/astro`) | Todos los íconos del sitio. | Se importan en cada componente |
 | [ASP.NET Core](https://learn.microsoft.com/aspnet/core) (.NET 10 LTS) | API / backend, en C#. | `apps/api/` |
 | [Bun](https://bun.sh) | Gestor de paquetes y runtime. El lockfile es `bun.lock`. | `bun.lock` |
 

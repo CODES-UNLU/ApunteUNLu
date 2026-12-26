@@ -1,9 +1,10 @@
 ---
 // Tarjeta con las proporciones de las de "Aulas": unos 300px de ancho y portada de 49:27 (más baja en celular).
 // Va dentro de GrillaAulas: es un <li>.
+import BookOpen from '@lucide/astro/icons/book-open';
+import ChevronRight from '@lucide/astro/icons/chevron-right';
 import type { HTMLAttributes } from 'astro/types';
 import type { Carrera } from '../data/carreras';
-import Icono from './Icono.astro';
 
 interface Props extends HTMLAttributes<'li'> {
 	/** Sin enlace, la tarjeta se muestra deshabilitada: gris, sin clic y, en celular, sin portada ni pie. */
@@ -18,7 +19,7 @@ interface Props extends HTMLAttributes<'li'> {
 	etiqueta?: string;
 }
 
-const { href, titulo, detalle, fondo: color = 'bg-anio-1', icono: Dibujo, etiqueta, ...resto } = Astro.props;
+const { href, titulo, detalle, fondo: color = 'bg-anio-1', icono: Dibujo = BookOpen, etiqueta, ...resto } = Astro.props;
 const deshabilitada = !href;
 const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 ---
@@ -40,13 +41,7 @@ const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 		aria-hidden="true"
 	>
 		<div class="absolute inset-0 bg-linear-135 from-white/30 via-transparent to-black/15"></div>
-		{
-			Dibujo ? (
-				<Dibujo class="relative size-14 opacity-85 sm:size-20" stroke-width={1.5} />
-			) : (
-				<Icono nombre="material" class="relative size-14 opacity-85 sm:size-20" />
-			)
-		}
+		<Dibujo class="relative size-14 opacity-85 sm:size-20" stroke-width={1.5} />
 	</div>
 	{
 		etiqueta && (
@@ -58,7 +53,7 @@ const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 
 	<div class="flex flex-1 items-center gap-4 px-5 py-4 sm:items-start">
 		<!-- Sin portada en celular, el dibujo va al lado del nombre -->
-		{deshabilitada && Dibujo && <Dibujo class="size-8 shrink-0 opacity-70 sm:hidden" stroke-width={1.5} aria-hidden="true" />}
+		{deshabilitada && <Dibujo class="size-8 shrink-0 opacity-70 sm:hidden" stroke-width={1.5} />}
 		<div>
 			<h2 class="text-lg leading-snug font-bold">
 				{href ? <a href={href} class="outline-none after:absolute after:inset-0">{titulo}</a> : titulo}
@@ -83,7 +78,7 @@ const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 				<div class="absolute inset-0 bg-linear-135 from-white/28 to-transparent to-60%" />
 				<span class="relative flex h-7.5 items-center gap-1.5 rounded-md bg-white px-3.5 text-[0.8125rem] font-bold text-neutral-900">
 					Ver material
-					<Icono nombre="flecha" class="size-3.5" />
+					<ChevronRight class="size-3.5" />
 				</span>
 			</div>
 		)

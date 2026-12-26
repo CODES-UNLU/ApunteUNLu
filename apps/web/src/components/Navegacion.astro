@@ -1,13 +1,16 @@
 ---
-import Icono from './Icono.astro';
+import GraduationCap from '@lucide/astro/icons/graduation-cap';
+import House from '@lucide/astro/icons/house';
+import Upload from '@lucide/astro/icons/upload';
+import Users from '@lucide/astro/icons/users';
 
 // En celular y tablet va abajo, al alcance del pulgar. En escritorio es una barra lateral fina, sólo con íconos,
 // apenas más oscura que la barra superior para que no parezcan una sola pieza. Se amplía por encima del contenido al pasar el mouse por un ícono o al llegar con el teclado.
 const enlaces = [
-	{ texto: 'Inicio', href: '/', icono: 'inicio' },
-	{ texto: 'Carreras', href: '/carreras', icono: 'final' },
-	{ texto: 'Subir', href: '/subir', icono: 'subir' },
-	{ texto: 'Centros', href: '/centros', icono: 'centro' },
+	{ texto: 'Inicio', href: '/', icono: House },
+	{ texto: 'Carreras', href: '/carreras', icono: GraduationCap },
+	{ texto: 'Subir', href: '/subir', icono: Upload },
+	{ texto: 'Centros', href: '/centros', icono: Users },
 ] as const;
 
 const ruta = Astro.url.pathname;
@@ -20,14 +23,14 @@ const esActual = (href: string) => (href === '/' ? ruta === '/' : ruta === href 
 >
 	<ul class="flex justify-around gap-1 p-1.5 lg:flex-col lg:justify-start">
 		{
-			enlaces.map((enlace) => (
+			enlaces.map(({ icono: Dibujo, ...enlace }) => (
 				<li class="flex-1 lg:flex-none">
 					<a
 						href={enlace.href}
 						aria-current={esActual(enlace.href) ? 'page' : undefined}
 						class="flex flex-col items-center gap-1 rounded-md py-2 text-xs font-medium transition-colors hover:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white aria-[current=page]:bg-white/20 lg:h-11 lg:flex-row lg:gap-3 lg:px-3 lg:py-0 lg:text-sm lg:font-normal lg:aria-[current=page]:font-bold"
 					>
-						<Icono nombre={enlace.icono} class="size-6 lg:size-5" />
+						<Dibujo class="size-6 lg:size-5" />
 						<span class="whitespace-nowrap transition-opacity duration-150 lg:opacity-0 lg:group-has-[a:hover]/nav:opacity-100 lg:group-has-[a:focus-visible]/nav:opacity-100">
 							{enlace.texto}
 						</span>

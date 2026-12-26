@@ -1,8 +1,9 @@
 ---
+import Menu from '@lucide/astro/icons/menu';
+import X from '@lucide/astro/icons/x';
 import type { GetStaticPaths } from 'astro';
 import Layout from '../../../layouts/Layout.astro';
 import Boton from '../../../components/Boton.astro';
-import Icono from '../../../components/Icono.astro';
 import MenuTipos from '../../../components/MenuTipos.astro';
 import Tarjeta from '../../../components/Tarjeta.astro';
 import TituloPagina from '../../../components/TituloPagina.astro';
@@ -43,7 +44,7 @@ const [materia] = enPlanes;
 		aria-haspopup="dialog"
 		class="relative mb-3.5 grid size-9.5 cursor-pointer place-items-center rounded-md bg-brand-700 text-white after:absolute after:-inset-1 transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden dark:focus-visible:outline-brand-300"
 	>
-		<Icono nombre="menu" class="size-5" />
+		<Menu class="size-5" />
 		<span class="sr-only">Elegir tipo de material. Viendo: <span id="tipo-actual">Todo</span></span>
 	</button>
 
@@ -58,7 +59,7 @@ const [materia] = enPlanes;
 			class="ml-auto flex h-11 cursor-pointer items-center gap-2 rounded px-2 text-neutral-600 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-neutral-300 dark:focus-visible:outline-brand-300"
 		>
 			Cerrar
-			<Icono nombre="cerrar" class="size-5" />
+			<X class="size-5" />
 		</button>
 		<nav aria-label="Tipos de material"><MenuTipos /></nav>
 	</dialog>
