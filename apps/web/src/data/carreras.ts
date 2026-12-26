@@ -27,7 +27,6 @@ import Trees from '@lucide/astro/icons/trees';
 import University from '@lucide/astro/icons/university';
 import Users from '@lucide/astro/icons/users';
 import Volleyball from '@lucide/astro/icons/volleyball';
-import { materias as materiasDeSistemas, type MateriaDePlan } from './materias';
 
 export interface Carrera {
 	/** Va en la dirección: /carreras/<id>. Es el mismo de la base. */
@@ -37,7 +36,6 @@ export interface Carrera {
 	corto: string;
 	/** Dibujo representativo, de Lucide (lucide.dev). No es un logo oficial. */
 	icono: typeof Tractor;
-	materias?: MateriaDePlan[];
 }
 
 /**
@@ -45,8 +43,8 @@ export interface Carrera {
  * /carreras-pregrado-grado.html y /pregrado.html.
  *
  * El listado que vale está en la base (tabla `Carreras`) y se administra desde el panel: nombre, tipo, si se muestra
- * y qué centro la tiene a cargo. Una carrera está abierta sólo si tiene un centro activo. Esto se usa para generar las
- * páginas y para el ícono y las materias.
+ * y qué centro la tiene a cargo. Una carrera está abierta sólo si tiene un centro activo. Los planes y las materias
+ * también están en la base. Esto se usa para generar las páginas y para el ícono.
  */
 export const grupos: { titulo: string; carreras: Carrera[] }[] = [
 	{
@@ -103,7 +101,6 @@ export const grupos: { titulo: string; carreras: Carrera[] }[] = [
 				icono: CodeXml,
 				nombre: 'Licenciatura en Sistemas de Información',
 				corto: 'Sistemas',
-				materias: materiasDeSistemas,
 			},
 			{ id: 'trabajo-social', icono: Handshake, nombre: 'Licenciatura en Trabajo Social', corto: 'Trabajo Social' },
 		],

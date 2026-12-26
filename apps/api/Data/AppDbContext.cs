@@ -1,4 +1,5 @@
 using Api.Models;
+using Api.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Sede> Sedes => Set<Sede>();
     public DbSet<MiembroCentro> MiembrosCentros => Set<MiembroCentro>();
     public DbSet<InvitacionCentro> InvitacionesCentros => Set<InvitacionCentro>();
+    public DbSet<PlanEstudio> PlanesEstudio => Set<PlanEstudio>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -32,6 +34,39 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(c => c.Nombre).HasMaxLength(200);
             entity.Property(c => c.Corto).HasMaxLength(60);
             entity.Property(c => c.Tipo).HasMaxLength(60);
+        });
+
+        builder.Entity<PlanEstudio>(entity =>
+        {
+            entity.HasKey(p => new { p.CarreraId, p.Numero });
+            entity.Property(p => p.Numero).HasMaxLength(ValidadorPlan.LargoNumero);
+            entity.Property(p => p.PlanAnterior).HasMaxLength(ValidadorPlan.LargoNumero);
+            entity.Property(p => p.Fuente).HasMaxLength(ValidadorPlan.LargoFuente);
+
+            entity.HasOne(p => p.Carrera)
+                .WithMany(c => c.Planes)
+                .HasForeignKey(p => p.CarreraId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // Un solo plan vigente por carrera.
+            entity.HasIndex(p => p.CarreraId)
+                .IsUnique()
+                .HasFilter("\"Vigente\"");
+        });
+
+        builder.Entity<MateriaPlan>(entity =>
+        {
+            entity.ToTable("MateriasPlanes");
+            entity.HasKey(m => new { m.CarreraId, m.PlanNumero, m.Codigo });
+            entity.Property(m => m.Codigo).HasMaxLength(ValidadorPlan.LargoCodigo);
+            entity.Property(m => m.Nombre).HasMaxLength(ValidadorPlan.LargoNombre);
+            entity.Property(m => m.Requisito).HasMaxLength(ValidadorPlan.LargoRequisito);
+            entity.Property(m => m.AclaracionEquivalencias).HasMaxLength(ValidadorPlan.LargoAclaracion);
+
+            entity.HasOne(m => m.Plan)
+                .WithMany(p => p.Materias)
+                .HasForeignKey(m => new { m.CarreraId, m.PlanNumero })
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Sede>(entity =>
@@ -87,6 +122,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         builder.Entity<CarreraCursada>(entity =>
         {
             entity.HasKey(cc => new { cc.UsuarioId, cc.CarreraId });
+            entity.Property(cc => cc.PlanNumero).HasMaxLength(ValidadorPlan.LargoNumero);
 
             entity.HasOne(cc => cc.Usuario)
                 .WithMany(u => u.CarrerasCursadas)

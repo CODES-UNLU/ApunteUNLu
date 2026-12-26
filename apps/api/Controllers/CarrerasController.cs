@@ -77,7 +77,10 @@ public class CarrerasController(AppDbContext dbContext) : ControllerBase
                 c.Centros.Where(x => x.Activo).OrderBy(x => x.Nombre).Select(x => new CentroACargoDto(
                     x.Nombre,
                     x.TodasLasSedes,
-                    x.Sedes.Where(s => s.Activa).OrderBy(s => s.Nombre).Select(s => s.Nombre).ToList())).ToList()))
+                    x.Sedes.Where(s => s.Activa).OrderBy(s => s.Nombre).Select(s => s.Nombre).ToList())).ToList(),
+                c.Planes.OrderByDescending(p => p.Vigente).ThenByDescending(p => p.Numero)
+                    .Select(p => new PlanListadoDto(p.Numero, p.Vigente)).ToList()))
+            .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
     private async Task<CarreraDto> Obtener(string id, CancellationToken cancellationToken) =>

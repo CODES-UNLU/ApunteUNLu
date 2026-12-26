@@ -121,8 +121,8 @@ public class AuthController(
 
         var cursadas = await dbContext.CarrerasCursadas
             .Where(cc => cc.UsuarioId == usuario.Id)
-            .Select(cc => cc.CarreraId)
-            .OrderBy(id => id)
+            .OrderBy(cc => cc.CarreraId)
+            .Select(cc => new { cc.CarreraId, cc.PlanNumero })
             .ToListAsync(cancellationToken);
 
         return new UsuarioActualDto(
@@ -130,13 +130,14 @@ public class AuthController(
             usuario.Email ?? string.Empty,
             roles.ToList(),
             carreras,
-            cursadas,
+            cursadas.ConvertAll(cc => cc.CarreraId),
+            cursadas.Where(cc => cc.PlanNumero is not null).ToDictionary(cc => cc.CarreraId, cc => cc.PlanNumero!),
             centros,
             invitaciones);
     }
 
     /// <summary>
-    /// Reemplaza las carreras que cursa el usuario autenticado.
+    /// Reemplaza las carreras que cursa el usuario autenticado, con el plan de cada una.
     /// </summary>
     [Authorize]
     [HttpPut("me/carreras")]
@@ -153,14 +154,29 @@ public class AuthController(
         if (validas != elegidas.Count)
             return Problem("Alguna de las carreras ya no está disponible.", statusCode: StatusCodes.Status400BadRequest);
 
+        var planes = datos.Planes ?? new Dictionary<string, string>();
+        var existentes = await dbContext.PlanesEstudio
+            .Where(p => elegidas.Contains(p.CarreraId))
+            .Select(p => new { p.CarreraId, p.Numero })
+            .ToListAsync(cancellationToken);
+        if (planes.Any(uno => !existentes.Any(p => p.CarreraId == uno.Key && p.Numero == uno.Value)))
+            return Problem("Alguno de los planes ya no está disponible.", statusCode: StatusCodes.Status400BadRequest);
+
         var actuales = await dbContext.CarrerasCursadas
             .Where(cc => cc.UsuarioId == usuario.Id)
             .ToListAsync(cancellationToken);
 
         dbContext.CarrerasCursadas.RemoveRange(actuales.Where(cc => !elegidas.Contains(cc.CarreraId)));
-        dbContext.CarrerasCursadas.AddRange(elegidas
-            .Except(actuales.Select(cc => cc.CarreraId))
-            .Select(id => new CarreraCursada { UsuarioId = usuario.Id, CarreraId = id }));
+        foreach (var id in elegidas)
+        {
+            var cursada = actuales.Find(cc => cc.CarreraId == id);
+            if (cursada is null)
+            {
+                cursada = new CarreraCursada { UsuarioId = usuario.Id, CarreraId = id };
+                dbContext.CarrerasCursadas.Add(cursada);
+            }
+            cursada.PlanNumero = planes.GetValueOrDefault(id);
+        }
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return NoContent();

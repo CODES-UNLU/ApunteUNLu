@@ -12,6 +12,8 @@ export interface UsuarioActual {
   roles: string[];
   carrerasAdministradas: string[];
   carrerasCursadas: string[];
+  /** Plan de cada carrera que cursa, por identificador. Sólo de las que lo indicó. */
+  planesCursados: Record<string, string>;
   centros: CentroDelUsuario[];
   invitacionesPendientes: number;
 }
@@ -34,6 +36,8 @@ export interface CarreraListada {
   activa: boolean;
   /** Centros activos a cargo. Con al menos uno, la carrera está abierta. */
   centros: CentroACargo[];
+  /** Planes cargados, primero el vigente (`PlanListadoDto`). */
+  planes: { numero: string; vigente: boolean }[];
 }
 
 /** Centro a cargo de una carrera (`CentroACargoDto`). */
@@ -86,4 +90,36 @@ export interface Sede {
   nombre: string;
   direccion: string;
   activa: boolean;
+}
+
+/** Respuesta de `GET /api/carreras/{id}/planes` (`PlanDto`). Es también el formato del JSON que se carga desde el panel. */
+export interface Plan {
+  plan: string;
+  /** El que cursan los ingresantes. */
+  vigente: boolean;
+  /** Plan del que vienen las equivalencias. */
+  planAnterior: string | null;
+  fuente: string | null;
+  materias: MateriaDePlan[];
+}
+
+/** Materia dentro de un plan (`MateriaPlanDto`). */
+export interface MateriaDePlan {
+  codigo: string;
+  nombre: string;
+  /** `null` si el plan no le fija un año, como la tesina. */
+  anio: number | null;
+  /** Contado desde el inicio de la carrera. `null` si no tiene uno fijo o es anual. */
+  cuatrimestre: number | null;
+  horasSemanales: number | null;
+  horasTotales: number | null;
+  correlativas: string[];
+  /** Condición que no es una materia puntual. */
+  requisito: string | null;
+  /** El código es nuestro, no de la UNLu, y no se muestra. */
+  codigoInterno: boolean;
+  /** Materias del plan anterior que, todas juntas, dan por aprobada esta. Nunca al revés. */
+  equivalencias: string[];
+  /** Alternativas de planes más viejos o casos que se evalúan aparte. */
+  aclaracionEquivalencias: string | null;
 }

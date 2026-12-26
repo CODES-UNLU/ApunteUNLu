@@ -8,4 +8,9 @@ public class CarreraCursada
 
     public string CarreraId { get; set; } = string.Empty;
     public Carrera Carrera { get; set; } = null!;
+
+    /// <summary>
+    /// Plan que cursa, si lo indicó. No es una clave foránea porque al recargar un plan se borra y se vuelve a crear.
+    /// </summary>
+    public string? PlanNumero { get; set; }
 }

@@ -1,81 +1,123 @@
 ---
-// Buscador, filtros y tarjetas de las materias de una carrera.
+// Buscador, filtros y tarjetas de las materias de una carrera, según los planes cargados en la base.
 import Buscador from './Buscador.astro';
 import Filtro from './Filtro.astro';
 import GrillaAulas from './GrillaAulas.astro';
 import TarjetaAula from './TarjetaAula.astro';
-import type { Carrera } from '../data/carreras';
-import { PLAN_VIGENTE, fondoAnio, type MateriaDePlan } from '../data/materias';
 
 interface Props {
-	carrera: Carrera;
-	materias: MateriaDePlan[];
+	/** Identificador de la carrera. */
+	carrera: string;
 }
 
-const { carrera, materias } = Astro.props;
-const planes = [...new Set(materias.map((materia) => materia.plan))];
-const anios = [...new Set(materias.map((materia) => materia.anio))].sort((a, b) => a - b);
+const { carrera } = Astro.props;
 ---
 
-<form id="filtros" class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap" role="search">
+<form id="filtros" data-carrera={carrera} class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap [&[hidden]]:hidden" role="search" hidden>
 	<Buscador etiqueta="Buscar materia por nombre o código" />
-	<Filtro etiqueta="Plan" nombre="plan">
-		{planes.map((plan) => <option value={plan}>{plan === PLAN_VIGENTE ? `${plan} (vigente)` : plan}</option>)}
-	</Filtro>
-	<Filtro etiqueta="Año" nombre="anio">
-		<option value="">Todos</option>
-		{anios.map((anio) => <option value={anio}>{anio}.º</option>)}
-	</Filtro>
+	<Filtro etiqueta="Plan" nombre="plan" />
+	<Filtro etiqueta="Año" nombre="anio" />
 </form>
 
-<p id="cantidad" class="my-3 text-sm text-neutral-600 dark:text-neutral-400" aria-live="polite"></p>
+<p id="cantidad" class="my-3 text-sm text-neutral-600 dark:text-neutral-400" aria-live="polite">Cargando las materias…</p>
 
-<GrillaAulas id="materias">
-	{
-		materias.map((materia) => (
-			<TarjetaAula
-				href={`/carreras/${carrera.id}/${materia.codigo}`}
-				titulo={materia.mostrarCodigo ? `${materia.nombre} (${materia.codigo})` : materia.nombre}
-				detalle={`${materia.anio}.º año · ${materia.cuatrimestre}.º cuatrimestre`}
-				fondo={fondoAnio[materia.anio]}
-				data-plan={materia.plan}
-				data-anio={materia.anio}
-				hidden={materia.plan !== PLAN_VIGENTE}
-			/>
-		))
-	}
-</GrillaAulas>
+<GrillaAulas id="materias" />
+
+<template id="plantilla-materia"><TarjetaAula href="#" titulo="" detalle="" fondo="bg-anio-1" /></template>
 
 <script>
+	import type { MateriaDePlan, Plan } from '@apunteunlu/shared';
+	import { clonar } from '../scripts/api';
 	import { coincide } from '../scripts/busqueda';
+	import { direccionMateria, fondoAnio, momento, nombreMateria, nombrePlan, obtenerPlanes } from '../scripts/planes';
+	import { obtenerUsuario } from '../scripts/sesion';
 
 	const formulario = document.querySelector<HTMLFormElement>('#filtros')!;
+	const texto = formulario.querySelector<HTMLInputElement>('[name="texto"]')!;
+	const plan = formulario.querySelector<HTMLSelectElement>('[name="plan"]')!;
+	const anio = formulario.querySelector<HTMLSelectElement>('[name="anio"]')!;
 	const cantidad = document.querySelector<HTMLElement>('#cantidad')!;
-	const tarjetas = [...document.querySelectorAll<HTMLElement>('#materias > li')];
+	const grilla = document.querySelector<HTMLElement>('#materias')!;
+	const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-materia')!;
+	const carrera = formulario.dataset.carrera!;
+	const SIN_ANIO = 'sin';
+	let planes: Plan[] = [];
+	let tarjetas: { materia: MateriaDePlan; elemento: HTMLElement }[] = [];
+
+	function crearTarjeta(materia: MateriaDePlan) {
+		const elemento = clonar<HTMLElement>(plantilla);
+		const enlace = elemento.querySelector('a')!;
+		enlace.href = direccionMateria(carrera, materia.codigo);
+		enlace.textContent = nombreMateria(materia);
+		elemento.querySelector('[data-detalle]')!.textContent = momento(materia);
+		for (const parte of elemento.querySelectorAll('.bg-anio-1')) {
+			parte.classList.replace('bg-anio-1', fondoAnio(materia.anio));
+		}
+		return { materia, elemento };
+	}
+
+	/** El de la dirección; si no, el que cursa el estudiante; si no, el vigente. */
+	async function elegirPlan() {
+		const usuario = await obtenerUsuario().catch(() => null);
+		const pedidos = [new URLSearchParams(location.search).get('plan'), usuario?.planesCursados[carrera], planes[0].plan];
+		plan.value = pedidos.find((pedido) => planes.some((uno) => uno.plan === pedido))!;
+	}
+
+	function mostrarPlan() {
+		const { materias } = planes.find((otro) => otro.plan === plan.value)!;
+		const anios = [...new Set(materias.map((materia) => materia.anio))].sort((a, b) => (a ?? 99) - (b ?? 99));
+		const elegido = anio.value;
+		anio.replaceChildren(
+			new Option('Todos', ''),
+			...anios.map((uno) => (uno === null ? new Option('Sin año fijo', SIN_ANIO) : new Option(`${uno}.º`, String(uno)))),
+		);
+		// Se conserva el año al cambiar de plan, si el otro plan lo tiene.
+		anio.value = [...anio.options].some((opcion) => opcion.value === elegido) ? elegido : '';
+		tarjetas = materias.map(crearTarjeta);
+		grilla.replaceChildren(...tarjetas.map(({ elemento }) => elemento));
+		filtrar();
+	}
 
 	function filtrar() {
-		const datos = new FormData(formulario);
-		const texto = String(datos.get('texto'));
-		const anio = datos.get('anio');
 		let visibles = 0;
-
-		for (const tarjeta of tarjetas) {
+		for (const { materia, elemento } of tarjetas) {
 			const visible =
-				tarjeta.dataset.plan === datos.get('plan') &&
-				(!anio || tarjeta.dataset.anio === anio) &&
-				coincide(tarjeta.querySelector('h2')!.textContent, texto);
-			tarjeta.hidden = !visible;
+				(!anio.value || String(materia.anio ?? SIN_ANIO) === anio.value) && coincide(nombreMateria(materia), texto.value);
+			elemento.hidden = !visible;
 			if (visible) visibles++;
 		}
-
 		cantidad.textContent =
 			visibles === 0
 				? 'No encontramos materias con esos filtros. Probá con otro nombre, plan o año.'
 				: `${visibles} ${visibles === 1 ? 'materia' : 'materias'}`;
 	}
 
-	formulario.addEventListener('input', filtrar);
+	plan.addEventListener('change', () => {
+		// El plan queda en la dirección: se mantiene al volver atrás, y quien cursa uno anterior puede guardarla.
+		const direccion = new URL(location.href);
+		direccion.searchParams.set('plan', plan.value);
+		history.replaceState(history.state, '', direccion);
+		mostrarPlan();
+	});
+	texto.addEventListener('input', filtrar);
+	anio.addEventListener('change', filtrar);
 	formulario.addEventListener('submit', (evento) => evento.preventDefault());
-	// Al volver atrás, el navegador puede restaurar los filtros recién en este evento.
-	window.addEventListener('pageshow', filtrar);
+
+	try {
+		planes = await obtenerPlanes(carrera);
+		if (planes.length === 0) {
+			cantidad.textContent = 'Todavía no cargamos las materias de esta carrera.';
+		} else {
+			plan.replaceChildren(...planes.map((uno) => new Option(nombrePlan(uno), uno.plan)));
+			await elegirPlan();
+			formulario.hidden = false;
+			mostrarPlan();
+			window.addEventListener('apuntes:carreras-guardadas', async () => {
+				await elegirPlan();
+				mostrarPlan();
+			});
+		}
+	} catch {
+		cantidad.textContent = 'No pudimos cargar las materias. Recargá la página para probar de nuevo.';
+	}
 </script>

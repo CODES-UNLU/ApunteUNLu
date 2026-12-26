@@ -1,0 +1,168 @@
+---
+import prompt from '../../../../../docs/prompt-plan.md?raw';
+import Tarjeta from '../Tarjeta.astro';
+import TituloSeccion from '../TituloSeccion.astro';
+import Guardar from './Guardar.astro';
+import { alta, boton, campo, lista, nota, resumen } from './estilos';
+
+const secundario =
+	'min-h-11 cursor-pointer rounded-md border border-neutral-300 px-4 font-medium transition hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:cursor-wait disabled:opacity-60 dark:border-neutral-600 dark:hover:bg-neutral-800 dark:focus-visible:outline-brand-300';
+---
+
+<Tarjeta id="panel-planes">
+	<TituloSeccion>Planes de estudio</TituloSeccion>
+	<p class="mt-4 max-w-prose leading-relaxed">
+		Cada plan se carga entero con un JSON. Si la carrera ya tiene un plan con ese número, se reemplaza. Para corregir uno, descargalo, editalo y volvé a cargarlo.
+	</p>
+	<details class={alta}>
+		<summary class={resumen}>Cómo armar el JSON</summary>
+		<div class="pt-2 pb-4">
+			<p class="max-w-prose leading-relaxed">
+				Copiá estas instrucciones en un asistente de IA y pegá al final el contenido de la página del plan en la web de la UNLu. Revisá el resultado antes de cargarlo: puede equivocarse.
+			</p>
+			<label class="mt-4 block">
+				Instrucciones
+				<textarea data-prompt readonly rows="8" class={`${campo} py-2`} set:text={prompt} />
+			</label>
+			<button type="button" data-copiar class={`mt-3 ${boton}`}>Copiar instrucciones</button>
+			<p data-copiado role="status" class="mt-2 empty:hidden"></p>
+		</div>
+	</details>
+	<form class="mt-4 grid gap-4 sm:grid-cols-2">
+		<label>Carrera<select name="carrera" required class={campo}></select></label>
+		<label>
+			Archivo JSON
+			<input type="file" name="archivo" required accept=".json,application/json" class={`${campo} py-2`} />
+			<span class={`mt-1 block ${nota}`}>Si no trae equivalencias, se conservan las que ya estaban. Un plan vigente reemplaza como vigente al anterior.</span>
+		</label>
+		<Guardar>Cargar plan</Guardar>
+	</form>
+	<p data-estado role="status" class="mt-4 empty:hidden"></p>
+	<ul class={lista}></ul>
+	<template>
+		<li class="flex flex-wrap items-center gap-3 py-2">
+			<div class="min-w-0 flex-1 basis-48">
+				<p data-nombre class="font-medium"></p>
+				<p data-detalle class={nota}></p>
+			</div>
+			<button type="button" data-descargar class={secundario}>Descargar</button>
+			<button type="button" data-quitar class={secundario}>Quitar</button>
+		</li>
+	</template>
+</Tarjeta>
+
+<script>
+	import type { CarreraListada, Plan } from '@apunteunlu/shared';
+	import { clonar, enviar, enviarFormulario, obtener } from '../../scripts/api';
+	import { alCambiar, secciones } from '../../scripts/panel';
+	import { nombrePlan, obtenerPlanes } from '../../scripts/planes';
+
+	const seccion = document.querySelector<HTMLElement>('#panel-planes')!;
+	const formulario = seccion.querySelector('form')!;
+	const selector = formulario.querySelector('select')!;
+	const archivo = formulario.querySelector<HTMLInputElement>('[name="archivo"]')!;
+	const resultado = formulario.querySelector<HTMLElement>('[data-resultado]')!;
+	const estado = seccion.querySelector<HTMLElement>('[data-estado]')!;
+	const listado = seccion.querySelector('ul')!;
+	const plantilla = seccion.querySelector('template')!;
+	const prompt = seccion.querySelector('textarea')!;
+	const copiado = seccion.querySelector<HTMLElement>('[data-copiado]')!;
+
+	const ruta = (carrera: string) => `/api/carreras/${encodeURIComponent(carrera)}/planes`;
+
+	function descargar(carrera: string, plan: Plan) {
+		const direccion = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' }));
+		const enlace = document.createElement('a');
+		enlace.href = direccion;
+		enlace.download = `${carrera}-${plan.plan}.json`;
+		enlace.click();
+		URL.revokeObjectURL(direccion);
+	}
+
+	function crearFila(carrera: string, plan: Plan) {
+		const fila = clonar<HTMLElement>(plantilla);
+		fila.querySelector('[data-nombre]')!.textContent = `Plan ${nombrePlan(plan)}`;
+		const conEquivalencias = plan.materias.filter(({ equivalencias }) => equivalencias.length > 0).length;
+		fila.querySelector('[data-detalle]')!.textContent =
+			`${plan.materias.length} materias` + (conEquivalencias > 0 ? `, ${conEquivalencias} con equivalencias` : '');
+		const bajar = fila.querySelector<HTMLButtonElement>('[data-descargar]')!;
+		bajar.setAttribute('aria-label', `Descargar el plan ${plan.plan}`);
+		bajar.addEventListener('click', () => descargar(carrera, plan));
+		const quitar = fila.querySelector<HTMLButtonElement>('[data-quitar]')!;
+		quitar.setAttribute('aria-label', `Quitar el plan ${plan.plan}`);
+		// El primer toque pide confirmar y el segundo quita.
+		quitar.addEventListener('click', async () => {
+			if (!quitar.dataset.confirmar) {
+				quitar.dataset.confirmar = '1';
+				quitar.textContent = 'Confirmar';
+				quitar.setAttribute('aria-label', `Confirmar: quitar el plan ${plan.plan}`);
+				return;
+			}
+			quitar.disabled = true;
+			const { error } = await enviar('DELETE', `${ruta(carrera)}/${encodeURIComponent(plan.plan)}`);
+			quitar.disabled = false;
+			if (error) estado.textContent = error;
+			else await listar();
+		});
+		return fila;
+	}
+
+	async function listar() {
+		const carrera = selector.value;
+		try {
+			const planes = await obtenerPlanes(carrera);
+			if (carrera !== selector.value) return; // Se eligió otra carrera mientras cargaba.
+			estado.textContent = planes.length === 0 ? 'Esta carrera todavía no tiene planes.' : '';
+			listado.replaceChildren(...planes.map((plan) => crearFila(carrera, plan)));
+		} catch {
+			if (carrera !== selector.value) return;
+			listado.replaceChildren();
+			estado.textContent = 'No pudimos cargar los planes. Elegí la carrera de nuevo.';
+		}
+	}
+
+	function pintarCarreras(carreras: CarreraListada[]) {
+		const elegida = selector.value || 'sistemas';
+		selector.replaceChildren(...carreras.map(({ id, nombre }) => new Option(nombre, id)));
+		if (carreras.some(({ id }) => id === elegida)) selector.value = elegida;
+	}
+
+	formulario.addEventListener('submit', async (evento) => {
+		evento.preventDefault();
+		const carrera = selector.value;
+		let contenido: object;
+		try {
+			contenido = JSON.parse(await archivo.files![0].text());
+		} catch {
+			resultado.textContent = 'El archivo no es un JSON válido.';
+			return;
+		}
+		const plan = await enviarFormulario<Plan>(formulario, 'PUT', ruta(carrera), contenido);
+		if (!plan) return;
+		resultado.textContent = `Plan ${plan.plan} cargado, con ${plan.materias.length} materias.`;
+		archivo.value = '';
+		await listar();
+	});
+
+	selector.addEventListener('change', () => {
+		resultado.textContent = '';
+		listar();
+	});
+
+	seccion.querySelector('[data-copiar]')!.addEventListener('click', async () => {
+		try {
+			await navigator.clipboard.writeText(prompt.value);
+			copiado.textContent = 'Copiado.';
+		} catch {
+			prompt.select();
+			copiado.textContent = 'No pudimos copiar. El texto quedó seleccionado: copialo a mano.';
+		}
+	});
+
+	alCambiar('carreras', pintarCarreras);
+
+	secciones.push(async () => {
+		pintarCarreras(await obtener<CarreraListada[]>('/api/carreras/todas'));
+		await listar();
+	});
+</script>

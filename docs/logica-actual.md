@@ -115,7 +115,10 @@ Se aplicaban con RLS y la función `es_administrador()`. Un trigger (`al_crear_u
 
 1 carrera, 2 planes, 88 materias (81 en planes y 7 optativas), 85 vínculos entre plan y materia (43 del 17.14 y 42 del 17.13) y 37 equivalencias.
 
-La fuente de verdad son los JSON de `apps/web/src/data/`, **que no dependen de Supabase y hay que conservar**. Tienen además datos que nunca se pasaron a la base: correlativas, carga horaria, año y notas. Las reglas de lectura y las cuatro equivalencias rotas están en [`planes-y-equivalencias.md`](planes-y-equivalencias.md).
+> [!NOTE]
+> Cambio posterior a este documento (26/12/2026): los planes, las materias y las equivalencias volvieron a la base y se cargan con un JSON desde el panel. Los JSON de `apps/web/src/data/` se quitaron. Ver [`planes-y-equivalencias.md`](planes-y-equivalencias.md).
+
+La fuente de verdad son los JSON de `apps/web/src/data/`, **que no dependen de Supabase y hay que conservar**. Tienen además datos que nunca se pasaron a la base: correlativas, carga horaria, año y notas. Las reglas de lectura y las cuatro equivalencias que estaban rotas están en [`planes-y-equivalencias.md`](planes-y-equivalencias.md).
 
 ## Descartado: verificación por legajo
 

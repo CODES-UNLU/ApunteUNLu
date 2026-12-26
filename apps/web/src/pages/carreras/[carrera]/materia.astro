@@ -1,0 +1,282 @@
+---
+// Una sola página por carrera: la materia va en la dirección (?codigo=11271), porque las materias están en la base.
+import ExternalLink from '@lucide/astro/icons/external-link';
+import Menu from '@lucide/astro/icons/menu';
+import X from '@lucide/astro/icons/x';
+import type { GetStaticPaths } from 'astro';
+import Layout from '../../../layouts/Layout.astro';
+import Boton from '../../../components/Boton.astro';
+import CarreraAbierta from '../../../components/CarreraAbierta.astro';
+import MenuTipos from '../../../components/MenuTipos.astro';
+import Tarjeta from '../../../components/Tarjeta.astro';
+import TituloPagina from '../../../components/TituloPagina.astro';
+import TituloSeccion from '../../../components/TituloSeccion.astro';
+import { carreras, type Carrera } from '../../../data/carreras';
+import { tipos } from '../../../data/tipos';
+
+export const getStaticPaths = (() =>
+	carreras.map((carrera) => ({ params: { carrera: carrera.id }, props: { carrera } }))) satisfies GetStaticPaths;
+
+interface Props {
+	carrera: Carrera;
+}
+
+const { carrera } = Astro.props;
+const enlace =
+	'inline-flex min-h-11 items-center gap-1.5 text-brand-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-brand-300 dark:focus-visible:outline-brand-300';
+---
+
+<Layout
+	title={`Materia de ${carrera.corto} · Apuntes`}
+	ubicacion="Materia"
+	volver={{ texto: carrera.corto, href: `/carreras/${carrera.id}` }}
+	description={`Apuntes, parciales y finales de una materia de ${carrera.nombre}. Sitio no oficial.`}
+>
+	<CarreraAbierta id={carrera.id}>
+		<div id="materia-estado" data-carrera={carrera.id}>
+			<Tarjeta>
+				<p role="status" class="leading-relaxed">Cargando la materia…</p>
+				<div class="mt-5"><Boton href={`/carreras/${carrera.id}`} variante="borde">Ver todas las materias</Boton></div>
+			</Tarjeta>
+		</div>
+
+		<div id="materia" hidden>
+		<!-- Celular y tablet: botón que abre el menú en un panel lateral. Se ve de 38px, pero se puede tocar en 46px -->
+		<button
+			id="abrir-menu"
+			type="button"
+			aria-haspopup="dialog"
+			class="relative mb-3.5 grid size-9.5 cursor-pointer place-items-center rounded-md bg-brand-700 text-white after:absolute after:-inset-1 transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden dark:focus-visible:outline-brand-300"
+		>
+			<Menu class="size-5" />
+			<span class="sr-only">Elegir tipo de material. Viendo: <span id="tipo-actual">Todo</span></span>
+		</button>
+
+		<dialog
+			id="menu-lateral"
+			aria-label="Tipos de material"
+			class="top-16 m-0 h-[calc(100dvh-4rem)] max-h-none w-[78%] max-w-75 -translate-x-full bg-neutral-100 p-2.5 text-neutral-900 transition-all transition-discrete duration-300 backdrop:top-16 backdrop:bg-black/40 open:translate-x-0 motion-reduce:transition-none lg:hidden starting:open:-translate-x-full dark:bg-noche-superficie dark:text-neutral-200"
+		>
+			<button
+				id="cerrar-menu"
+				type="button"
+				class="ml-auto flex h-11 cursor-pointer items-center gap-2 rounded px-2 text-neutral-600 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-neutral-300 dark:focus-visible:outline-brand-300"
+			>
+				Cerrar
+				<X class="size-5" />
+			</button>
+			<nav aria-label="Tipos de material"><MenuTipos /></nav>
+		</dialog>
+
+		<div class="grid items-start gap-6 lg:grid-cols-[15.5rem_minmax(0,1fr)]">
+			<!-- Escritorio: el mismo menú, siempre a la vista -->
+			<nav aria-label="Tipos de material" class="hidden lg:sticky lg:top-22 lg:block"><MenuTipos /></nav>
+
+			<div class="grid gap-6">
+				<Tarjeta>
+					<TituloPagina><span data-nombre></span></TituloPagina>
+					<div data-planes class="mt-4 grid gap-5 lg:grid-cols-2"></div>
+					<div class="mt-5">
+						<Boton href={`/carreras/${carrera.id}`} variante="borde">Ver todas las materias</Boton>
+					</div>
+				</Tarjeta>
+
+				<div id="equivalencias" hidden>
+					<Tarjeta>
+						<TituloSeccion>Equivalencias entre planes</TituloSeccion>
+						<div data-lista class="mt-4 grid gap-4"></div>
+						<p class="mt-4 max-w-prose text-sm leading-relaxed text-neutral-600 dark:text-neutral-400">
+							Valen solo del plan anterior al nuevo, nunca al revés. Igual, los temas se parecen: el material de una te puede
+							servir para la otra. Esto es una guía de estudiantes; la equivalencia la resuelve la UNLu.
+						</p>
+					</Tarjeta>
+				</div>
+
+				{
+					tipos.map((tipo) => (
+						<div data-tipo={tipo.id}>
+							<Tarjeta>
+								<TituloSeccion>{tipo.titulo}</TituloSeccion>
+								<p class="mt-4 text-neutral-600 dark:text-neutral-400">{tipo.vacio}</p>
+							</Tarjeta>
+						</div>
+					))
+				}
+			</div>
+		</div>
+		</div>
+	</CarreraAbierta>
+
+	<template id="plantilla-plan">
+		<section class="leading-relaxed">
+			<h2 data-plan class="font-bold"></h2>
+			<p data-momento></p>
+			<p data-horas class="empty:hidden"></p>
+			<p data-requisito class="empty:hidden"></p>
+			<div data-correlativas>
+				<p>Correlativas:</p>
+				<ul class="pl-4"></ul>
+			</div>
+			<a data-fuente class={enlace} target="_blank" rel="noopener">Plan en la web de la UNLu <ExternalLink class="size-4" /></a>
+		</section>
+	</template>
+	<template id="plantilla-equivalencia">
+		<div>
+			<p data-texto class="leading-relaxed"></p>
+			<ul class="pl-4"></ul>
+		</div>
+	</template>
+	<template id="plantilla-enlace"><li><a class={enlace}></a> <span class="text-sm text-neutral-600 dark:text-neutral-400"></span></li></template>
+</Layout>
+
+<script>
+	import type { MateriaDePlan, Plan } from '@apunteunlu/shared';
+	import { clonar } from '../../../scripts/api';
+	import { direccionMateria, momento, nombreMateria, nombrePlan, obtenerPlanes } from '../../../scripts/planes';
+
+	const estado = document.querySelector<HTMLElement>('#materia-estado')!;
+	const contenido = document.querySelector<HTMLElement>('#materia')!;
+	const equivalencias = document.querySelector<HTMLElement>('#equivalencias')!;
+	const carrera = estado.dataset.carrera!;
+	const plantilla = (nombre: string) => document.querySelector<HTMLTemplateElement>(`#plantilla-${nombre}`)!;
+	const buscar = (plan: Plan, codigo: string) => plan.materias.find((materia) => materia.codigo === codigo);
+	/** "11072 y 11073", con los nombres. */
+	const enumerar = (textos: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(textos);
+
+	/** Enlace a otra materia, con una aclaración opcional al lado. */
+	function enlazar(materia: MateriaDePlan, aclaracion = '') {
+		const item = clonar<HTMLElement>(plantilla('enlace'));
+		const enlace = item.querySelector('a')!;
+		enlace.href = direccionMateria(carrera, materia.codigo);
+		enlace.textContent = nombreMateria(materia);
+		item.querySelector('span')!.textContent = aclaracion;
+		return item;
+	}
+
+	function describirPlan(plan: Plan, materia: MateriaDePlan) {
+		const seccion = clonar<HTMLElement>(plantilla('plan'));
+		const escribir = (lugar: string, texto: string) => (seccion.querySelector(`[data-${lugar}]`)!.textContent = texto);
+		escribir('plan', `Plan ${nombrePlan(plan)}`);
+		escribir('momento', momento(materia));
+		escribir(
+			'horas',
+			[
+				materia.horasSemanales && `${materia.horasSemanales} horas por semana`,
+				materia.horasTotales && `${materia.horasTotales} en total`,
+			]
+				.filter(Boolean)
+				.join(' · '),
+		);
+		escribir('requisito', materia.requisito ? `Requisito: ${materia.requisito}` : '');
+		const correlativas = materia.correlativas.flatMap((codigo) => buscar(plan, codigo) ?? []);
+		seccion.querySelector<HTMLElement>('[data-correlativas]')!.hidden = correlativas.length === 0;
+		seccion.querySelector('ul')!.replaceChildren(...correlativas.map((otra) => enlazar(otra)));
+		const fuente = seccion.querySelector<HTMLAnchorElement>('[data-fuente]')!;
+		if (plan.fuente) fuente.href = plan.fuente;
+		else fuente.remove();
+		return seccion;
+	}
+
+	function describirEquivalencia(texto: string, enlaces: HTMLElement[]) {
+		const bloque = clonar<HTMLElement>(plantilla('equivalencia'));
+		bloque.querySelector('[data-texto]')!.textContent = texto;
+		bloque.querySelector('ul')!.replaceChildren(...enlaces);
+		return bloque;
+	}
+
+	/** Las que necesita esta materia y las que se cubren con ella, siempre del plan anterior al nuevo. */
+	function describirEquivalencias(planes: Plan[], codigo: string) {
+		return planes.flatMap((nuevo) => {
+			const anterior = planes.find(({ plan }) => plan === nuevo.planAnterior);
+			if (!anterior) return [];
+			const bloques: HTMLElement[] = [];
+
+			const origenes = (buscar(nuevo, codigo)?.equivalencias ?? []).flatMap((otro) => buscar(anterior, otro) ?? []);
+			if (origenes.length > 0) {
+				const cuales = origenes.length > 1 ? 'con estas materias aprobadas, todas juntas' : 'con esta materia aprobada';
+				bloques.push(
+					describirEquivalencia(
+						`Si pasás del plan ${anterior.plan} al ${nuevo.plan}, se da por aprobada ${cuales}:`,
+						origenes.map((otra) => enlazar(otra)),
+					),
+				);
+			}
+
+			const aclaracion = buscar(nuevo, codigo)?.aclaracionEquivalencias;
+			if (aclaracion) bloques.push(describirEquivalencia(aclaracion, []));
+
+			const destinos = buscar(anterior, codigo) ? nuevo.materias.filter((otra) => otra.equivalencias.includes(codigo)) : [];
+			if (destinos.length > 0) {
+				bloques.push(
+					describirEquivalencia(
+						`Si la aprobaste en el plan ${anterior.plan} y pasás al ${nuevo.plan}, te sirve para:`,
+						destinos.map((otra) => {
+							const resto = otra.equivalencias.flatMap((uno) => (uno === codigo ? [] : (buscar(anterior, uno) ?? [])));
+							return enlazar(otra, resto.length > 0 ? `junto con ${enumerar(resto.map(nombreMateria))}` : '');
+						}),
+					),
+				);
+			}
+			return bloques;
+		});
+	}
+
+	try {
+		const codigo = new URLSearchParams(location.search).get('codigo') ?? '';
+		const planes = await obtenerPlanes(carrera);
+		const enPlanes = planes.flatMap((plan) => {
+			const materia = buscar(plan, codigo);
+			return materia ? [{ plan, materia }] : [];
+		});
+		if (enPlanes.length === 0) {
+			estado.querySelector('p')!.textContent = 'No encontramos esa materia en los planes de la carrera.';
+		} else {
+			const [{ materia }] = enPlanes;
+			document.title = `${materia.nombre} · Apuntes`;
+			document.querySelector('[data-ubicacion]')!.textContent = materia.nombre;
+			contenido.querySelector('[data-nombre]')!.textContent = materia.codigoInterno
+				? materia.nombre
+				: `${materia.codigo} - ${materia.nombre}`;
+			contenido.querySelector('[data-planes]')!.replaceChildren(...enPlanes.map((uno) => describirPlan(uno.plan, uno.materia)));
+			const bloques = describirEquivalencias(planes, codigo);
+			equivalencias.querySelector('[data-lista]')!.replaceChildren(...bloques);
+			equivalencias.hidden = bloques.length === 0;
+			estado.hidden = true;
+			contenido.hidden = false;
+		}
+	} catch {
+		estado.querySelector('p')!.textContent = 'No pudimos cargar la materia. Recargá la página para probar de nuevo.';
+	}
+
+	// El menú filtra por tipo según el # de la dirección. Sin JavaScript se ven todos.
+	const enlaces = [...document.querySelectorAll<HTMLAnchorElement>('[data-menu-tipo]')];
+	const tipoActual = document.querySelector<HTMLElement>('#tipo-actual')!;
+	const menu = document.querySelector<HTMLDialogElement>('#menu-lateral')!;
+	const secciones = [...document.querySelectorAll<HTMLElement>('[data-tipo]')];
+
+	function mostrarTipo() {
+		const pedido = location.hash.slice(1);
+		const tipo = secciones.some((seccion) => seccion.dataset.tipo === pedido) ? pedido : '';
+
+		for (const seccion of secciones) seccion.hidden = tipo !== '' && seccion.dataset.tipo !== tipo;
+		for (const enlace of enlaces) {
+			if (enlace.hash.slice(1) === tipo) {
+				enlace.setAttribute('aria-current', 'true');
+				tipoActual.textContent = enlace.textContent.trim();
+			} else enlace.removeAttribute('aria-current');
+		}
+	}
+
+	document.querySelector('#abrir-menu')!.addEventListener('click', () => menu.showModal());
+	// Se cierra con "Cerrar", al elegir un tipo o al tocar afuera (ahí el evento llega al propio dialog).
+	menu.addEventListener('click', (evento) => {
+		const tocado = evento.target as Element;
+		const { right } = menu.getBoundingClientRect();
+		if (tocado.closest('a, #cerrar-menu') || (tocado === menu && evento.clientX > right)) menu.close();
+	});
+	// Si la pantalla se agranda, el menú ya está en la columna: el panel no puede quedar bloqueando la página.
+	matchMedia('(width >= 64rem)').addEventListener('change', () => menu.close());
+
+	window.addEventListener('hashchange', mostrarTipo);
+	mostrarTipo();
+</script>

@@ -1,7 +1,8 @@
 ---
-// Pide las carreras que cursa el usuario. Se abre solo al iniciar sesión si todavía no eligió ninguna,
+// Pide las carreras que cursa el usuario y el plan de cada una. Se abre solo al iniciar sesión si todavía no eligió ninguna,
 // después de la bienvenida y los términos. También se abre desde el menú de cuenta de la barra superior.
 import { grupos } from '../data/carreras';
+import { campo } from './panel/estilos';
 
 interface Props {
 	/** Se abre solo si falta elegir. En /terminos no, para poder leerlos. */
@@ -73,10 +74,16 @@ const foco =
 	</form>
 
 	<template>
-		<label class="flex min-h-11 cursor-pointer items-center gap-3 py-1.5 has-disabled:cursor-not-allowed has-disabled:opacity-50">
-			<input type="checkbox" name="carrera" class="size-5 shrink-0 accent-brand-700" />
-			<span></span>
-		</label>
+		<div>
+			<label class="flex min-h-11 cursor-pointer items-center gap-3 py-1.5 has-disabled:cursor-not-allowed has-disabled:opacity-50">
+				<input type="checkbox" name="carrera" class="size-5 shrink-0 accent-brand-700" />
+				<span></span>
+			</label>
+			<label data-plan hidden class="mb-3 ml-8 block">
+				¿Con qué plan?
+				<select class={campo}><option value="">No estoy seguro</option></select>
+			</label>
+		</div>
 	</template>
 </dialog>
 
@@ -93,11 +100,19 @@ const foco =
 	const error = modal.querySelector<HTMLElement>('[data-error]')!;
 	const plantilla = modal.querySelector('template')!;
 
+	const buscarPlan = (casilla: HTMLInputElement) =>
+		casilla.closest('div')!.querySelector<HTMLElement>('[data-plan]')!;
+
 	/** Con el máximo elegido, las demás se deshabilitan hasta desmarcar alguna. */
 	function limitar() {
 		const casillas = [...formulario.querySelectorAll<HTMLInputElement>('[name="carrera"]')];
 		const completo = casillas.filter((casilla) => casilla.checked).length >= MAXIMO;
 		for (const casilla of casillas) casilla.disabled = completo && !casilla.checked;
+		// El plan se pide sólo en las carreras elegidas que tienen planes cargados.
+		for (const casilla of casillas) {
+			const plan = buscarPlan(casilla);
+			plan.hidden = !casilla.checked || plan.querySelector('select')!.options.length === 1;
+		}
 	}
 	formulario.addEventListener('change', limitar);
 
@@ -121,6 +136,11 @@ const foco =
 						casilla.value = carrera.id;
 						casilla.checked = usuario.carrerasCursadas.includes(carrera.id);
 						opcion.querySelector('span')!.textContent = carrera.nombre;
+						const plan = opcion.querySelector('select')!;
+						plan.append(...carrera.planes.map(({ numero, vigente }) => new Option(vigente ? `${numero} (vigente)` : numero, numero)));
+						const elegido = usuario.planesCursados[carrera.id];
+						if (carrera.planes.some(({ numero }) => numero === elegido)) plan.value = elegido;
+						plan.setAttribute('aria-label', `Plan de ${carrera.nombre}`);
 						return opcion;
 					});
 				grupo.hidden = opciones.length === 0;
@@ -141,18 +161,25 @@ const foco =
 			return;
 		}
 
+		const planes: Record<string, string> = {};
+		for (const casilla of formulario.querySelectorAll<HTMLInputElement>('[name="carrera"]:checked')) {
+			const plan = buscarPlan(casilla).querySelector('select')!.value;
+			if (plan) planes[casilla.value] = plan;
+		}
+
 		error.textContent = '';
 		guardar.disabled = true;
 		try {
 			const respuesta = await fetch('/api/auth/me/carreras', {
 				method: 'PUT',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ carreraIds }),
+				body: JSON.stringify({ carreraIds, planes }),
 			});
 			if (!respuesta.ok) throw new Error();
 			const usuario = await obtenerUsuario();
-			if (usuario) usuario.carrerasCursadas = carreraIds;
+			if (usuario) Object.assign(usuario, { carrerasCursadas: carreraIds, planesCursados: planes });
 			modal.close();
+			window.dispatchEvent(new Event('apuntes:carreras-guardadas'));
 		} catch {
 			error.textContent = 'No pudimos guardar tus carreras. Probá de nuevo.';
 		} finally {

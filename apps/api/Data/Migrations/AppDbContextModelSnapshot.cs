@@ -80,6 +80,10 @@ namespace Api.Data.Migrations
                     b.Property<string>("CarreraId")
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("PlanNumero")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.HasKey("UsuarioId", "CarreraId");
 
                     b.HasIndex("CarreraId");
@@ -136,6 +140,62 @@ namespace Api.Data.Migrations
                     b.ToTable("InvitacionesCentros");
                 });
 
+            modelBuilder.Entity("Api.Models.MateriaPlan", b =>
+                {
+                    b.Property<string>("CarreraId")
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("PlanNumero")
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("AclaracionEquivalencias")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("Anio")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("CodigoInterno")
+                        .HasColumnType("boolean");
+
+                    b.PrimitiveCollection<string[]>("Correlativas")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<int?>("Cuatrimestre")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<string[]>("Equivalencias")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<int?>("HorasSemanales")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("HorasTotales")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Orden")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Requisito")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("CarreraId", "PlanNumero", "Codigo");
+
+                    b.ToTable("MateriasPlanes", (string)null);
+                });
+
             modelBuilder.Entity("Api.Models.MiembroCentro", b =>
                 {
                     b.Property<string>("CentroId")
@@ -158,6 +218,35 @@ namespace Api.Data.Migrations
                         .HasFilter("\"Cargo\" <> 'miembro'");
 
                     b.ToTable("MiembrosCentros");
+                });
+
+            modelBuilder.Entity("Api.Models.PlanEstudio", b =>
+                {
+                    b.Property<string>("CarreraId")
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Numero")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Fuente")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("PlanAnterior")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("Vigente")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("CarreraId", "Numero");
+
+                    b.HasIndex("CarreraId")
+                        .IsUnique()
+                        .HasFilter("\"Vigente\"");
+
+                    b.ToTable("PlanesEstudio");
                 });
 
             modelBuilder.Entity("Api.Models.Sede", b =>
@@ -471,6 +560,17 @@ namespace Api.Data.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("Api.Models.MateriaPlan", b =>
+                {
+                    b.HasOne("Api.Models.PlanEstudio", "Plan")
+                        .WithMany("Materias")
+                        .HasForeignKey("CarreraId", "PlanNumero")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Plan");
+                });
+
             modelBuilder.Entity("Api.Models.MiembroCentro", b =>
                 {
                     b.HasOne("Api.Models.Centro", "Centro")
@@ -488,6 +588,17 @@ namespace Api.Data.Migrations
                     b.Navigation("Centro");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Api.Models.PlanEstudio", b =>
+                {
+                    b.HasOne("Api.Models.Carrera", "Carrera")
+                        .WithMany("Planes")
+                        .HasForeignKey("CarreraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Carrera");
                 });
 
             modelBuilder.Entity("CentrosCarreras", b =>
@@ -571,9 +682,19 @@ namespace Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Api.Models.Carrera", b =>
+                {
+                    b.Navigation("Planes");
+                });
+
             modelBuilder.Entity("Api.Models.Centro", b =>
                 {
                     b.Navigation("Miembros");
+                });
+
+            modelBuilder.Entity("Api.Models.PlanEstudio", b =>
+                {
+                    b.Navigation("Materias");
                 });
 
             modelBuilder.Entity("Api.Models.Usuario", b =>
