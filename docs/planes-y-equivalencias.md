@@ -6,10 +6,10 @@ Guía para quien mantenga o consulte los planes de la Licenciatura en Sistemas y
 
 | Qué | Dónde | Notas |
 | :--- | :--- | :--- |
-| Planes y materias | `src/data/sistemas.json` | Fuente de verdad de la app. Un array con los planes `17.13` (anterior) y `17.14` (vigente). |
-| Equivalencias | `src/data/equivalencias.json` | Mapeo del plan 17.14 hacia el 17.13. Ver las reglas abajo. |
-| Optativas | `src/data/optativasData.json` | Oferta complementaria. No pertenece a un plan. |
-| Estructura de cada JSON | `src/data/README.md` | Campos, tipos y ejemplos. |
+| Planes y materias | `apps/web/src/data/sistemas.json` | Fuente de verdad de la app. Un array con los planes `17.13` (anterior) y `17.14` (vigente). |
+| Equivalencias | `apps/web/src/data/equivalencias.json` | Mapeo del plan 17.14 hacia el 17.13. Ver las reglas abajo. |
+| Optativas | `apps/web/src/data/optativasData.json` | Oferta complementaria. No pertenece a un plan. |
+| Estructura de cada JSON | `apps/web/src/data/README.md` | Campos, tipos y ejemplos. |
 | Esquema de base de datos | [`logica-actual.md`](logica-actual.md) | Modelo de la etapa con Supabase, ya eliminada. Referencia para la próxima base. |
 
 Las fuentes oficiales son las páginas de la UNLu: [plan 17.14](https://www.unlu.edu.ar/carg-sistemas.html) y [plan 17.13](https://www.unlu.edu.ar/carg-sistemas-1713.html). Si el JSON y la web difieren, manda la web y hay que corregir el JSON.
@@ -42,7 +42,7 @@ Estas cuatro entradas apuntan a códigos que no existen en el plan correspondien
 - Clave `14034` con origen `11408` (no existe en el 17.13).
 - Clave `11289` con origen `10043` (no existe en el 17.13).
 
-La app las ignora según la regla de `src/data/README.md`: si la clave no existe en el 17.14, la equivalencia no aparece.
+La app las ignora según la regla de `apps/web/src/data/README.md`: si la clave no existe en el 17.14, la equivalencia no aparece.
 
 ## Créditos
 

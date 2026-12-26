@@ -3,6 +3,12 @@ dist/
 # generated types
 .astro/
 
+# .NET build output and IDE state
+bin/
+obj/
+.vs/
+*.user
+
 # dependencies
 node_modules/
 
