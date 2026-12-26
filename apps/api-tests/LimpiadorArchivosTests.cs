@@ -42,6 +42,31 @@ public class LimpiadorArchivosTests
     }
 
     [Fact]
+    public void BorraLosDatosOcultosDeLaMiniatura()
+    {
+        var foto = CrearFoto();
+        Assert.True(Contiene(foto, Marca));
+
+        Assert.False(Contiene(LimpiadorArchivos.LimpiarMiniatura(foto), Marca));
+    }
+
+    [Fact]
+    public void RechazaUnaMiniaturaQueNoEsUnJpegChico()
+    {
+        using var grande = SKImage.Create(new SKImageInfo(1000, 1000));
+        using var chica = SKImage.Create(new SKImageInfo(100, 100));
+        byte[][] invalidas =
+        [
+            [],
+            Encoding.UTF8.GetBytes("<svg onload=alert(1)>"),
+            chica.Encode(SKEncodedImageFormat.Png, 100).ToArray(),
+            grande.Encode(SKEncodedImageFormat.Jpeg, 50).ToArray(),
+        ];
+        foreach (var invalida in invalidas)
+            Assert.Throws<ArchivoInvalidoException>(() => LimpiadorArchivos.LimpiarMiniatura(invalida));
+    }
+
+    [Fact]
     public async Task NoGuardaLaHoraDeSubida()
     {
         var limpio = await limpiador.LimpiarAsync([CrearPdf()], default);

@@ -7,7 +7,6 @@ import Footer from '../components/Footer.astro';
 import ModalTerminos from '../components/ModalTerminos.astro';
 import ModalCarreras from '../components/ModalCarreras.astro';
 import PantallaBienvenida from '../components/PantallaBienvenida.astro';
-import { VERSION_TERMINOS } from '../data/terminos';
 
 interface Props {
 	title: string;
@@ -62,12 +61,13 @@ const {
 		}
 		{
 			pedirTerminos && (
-				<script is:inline define:vars={{ VERSION_TERMINOS }}>
+				<script is:inline>
 					let aceptados = null;
 					try {
 						aceptados = localStorage.getItem('terminos');
 					} catch {}
-					if (aceptados !== VERSION_TERMINOS) document.documentElement.classList.add('sin-aceptar');
+					// Se piden una sola vez: aunque después cambie la versión, no se vuelve a molestar a quien ya aceptó.
+					if (!aceptados) document.documentElement.classList.add('sin-aceptar');
 				</script>
 			)
 		}

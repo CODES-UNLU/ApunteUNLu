@@ -53,6 +53,11 @@ public class Material
     /// </summary>
     public bool EnArchivo { get; set; }
 
+    /// <summary>
+    /// Hay una imagen de la primera página en los publicados. La arma el navegador de quien aprueba, así que puede faltar.
+    /// </summary>
+    public bool TieneMiniatura { get; set; }
+
     /// <summary>Última vez que alguien abrió el archivo completo o, si nadie lo abrió, cuándo se aprobó.</summary>
     public DateTimeOffset UltimaLectura { get; set; } = DateTimeOffset.UtcNow;
 

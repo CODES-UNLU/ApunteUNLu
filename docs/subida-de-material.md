@@ -19,7 +19,7 @@ Quien revisa y quien lee no ven quién subió el material.
 | Dónde | Qué guarda |
 | :--- | :--- |
 | **Azure Blob Storage** | Lo pendiente, y lo rechazado durante 30 días |
-| **Cloudflare R2** | Lo aprobado, y la primera página de lo archivado |
+| **Cloudflare R2** | Lo aprobado, sus miniaturas y la primera página de lo archivado |
 | **Garage** (S3 en un servidor propio) | Lo archivado: lo aprobado que nadie abre hace un año |
 
 - Los tres son privados. La API controla la sesión y el permiso, y lleva a un **enlace directo a R2 o a Azure Blob Storage que vence a los 5 minutos**. Así, leer y revisar no gasta la salida de datos de la API. Hasta que vence, quien tenga el enlace puede abrir ese archivo sin sesión.
@@ -27,6 +27,25 @@ Quien revisa y quien lee no ven quién subió el material.
 - Decidir solo cambia la base. `TareasMaterial` mueve los archivos en segundo plano, enseguida y cada 10 minutos, y reintenta lo que falla.
 - Antes de borrar una copia comprueba que exista otra del mismo tamaño. La excepción es lo rechazado que cumplió 30 días: se borra y queda solo el registro con el motivo.
 - Cada archivo aprobado está **en un solo lugar: no hay respaldo**. Si R2 o Garage pierden datos, esos archivos se pierden.
+
+### Miniaturas
+
+El listado de cada materia muestra una imagen chica de la primera página de cada archivo.
+
+- **La crea el navegador de quien revisa**, con PDF.js, a partir del PDF ya limpio. Empieza al abrir el formulario de aprobar y se manda cuando se aprueba. La API no dibuja nada: comprueba que sea un JPEG de hasta 100 KB y 800 px, le quita los datos ocultos y la guarda en `miniaturas/`, en R2.
+- Si falla, el material se publica igual y se ve un ícono. Después se puede crear desde **Ya revisados**, con **Crear la vista previa**. Lo mismo sirve para lo aprobado antes de que existieran.
+- El listado trae un enlace directo a R2 para cada una, que vence en una hora. El navegador baja solo las que aparecen en la pantalla.
+- Si se revierte la aprobación, se borra. Lo archivado la conserva.
+- Crearla cuenta como abrir el archivo en el límite de aperturas de quien revisa.
+
+**Hace falta configurar CORS**, porque para dibujar la página el navegador tiene que leer el PDF desde el código del sitio. Sin esto no hay miniaturas nuevas, pero todo lo demás funciona:
+
+- **Azure**, en la cuenta de almacenamiento → *Uso compartido de recursos (CORS)* → *Blob service*: origen `https://apuntes.codesunlu.com.ar`, método `GET`, y 3600 de antigüedad máxima.
+- **R2**, en el bucket → *Settings* → *CORS Policy*:
+
+```json
+[{ "AllowedOrigins": ["https://apuntes.codesunlu.com.ar"], "AllowedMethods": ["GET"] }]
+```
 
 ### Archivado
 
@@ -121,7 +140,7 @@ Lo prueban `bun run test` y `bun run test:api`, que también corren en cada pull
 R2 regala por mes 10 GB, 1 millón de escrituras y 10 millones de lecturas, y **cobra lo que se pase**. Cloudflare no permite poner un tope de gasto para R2, solo una alerta por mail, así que el freno lo pone la API:
 
 - **Espacio:** con 9,5 GB ocupados no se puede aprobar ni volver a subir nada (`TareasMaterial.TopePublicados`). Lo que falta revisar queda pendiente y lo publicado se sigue viendo. Se mide lo que hay de verdad en el bucket, así que **no guardar ahí otras cosas**, y los otros buckets de la cuenta no se cuentan, pero gastan la misma cuota.
-- **Lecturas:** cada persona puede abrir 100 archivos por hora (`LimiteAperturas`). No es un tope exacto: un enlace ya entregado se puede leer varias veces hasta que vence.
+- **Lecturas:** cada persona puede abrir 100 archivos por hora y ver 300 listados, que gastan una lectura por miniatura (`LimiteAperturas`). No es un tope exacto: un enlace ya entregado se puede leer varias veces hasta que vence.
 
 Precios si se pasa la cuota, según el aviso de Cloudflare de diciembre de 2026:
 

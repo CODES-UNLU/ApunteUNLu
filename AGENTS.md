@@ -37,7 +37,7 @@ Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en 
 - Todas las páginas tienen que mostrar que **no es un sitio oficial de la UNLu** (`AvisoNoOficial.astro`, incluido en el pie). No quitarlo ni achicarlo.
 - En la primera visita, un modal muestra ese aviso y los términos, y bloquea el sitio hasta que se aceptan. Toda página nueva usa `Layout.astro`, que ya lo incluye; solo `/terminos` queda exenta.
 - **El ingreso es obligatorio**, solo con Google, desde `/ingresar`. `Layout.astro` pide sesión en todas las páginas; solo `/ingresar` y `/terminos` se ven sin ella. Ese control es visual: todo material o dato que no sea público lo tiene que proteger la API.
-- El texto de los términos está en `TextoTerminos.astro`. Si cambia, actualizar la versión en `apps/web/src/data/terminos.ts` para volver a pedir la aceptación. Si se agregan cuentas, subida de archivos, analíticas u otros servicios que usen datos, hay que actualizar los términos en el mismo cambio.
+- El texto de los términos está en `TextoTerminos.astro`. Si cambia, actualizar la versión y la fecha en `apps/web/src/data/terminos.ts`. **Se aceptan una sola vez por navegador**: cambiar la versión no los vuelve a pedir. Si se agregan cuentas, subida de archivos, analíticas u otros servicios que usen datos, hay que actualizar los términos en el mismo cambio.
 - Donde se suba material tiene que verse `AvisoDatosPersonales.astro`, **antes** del formulario: no se aceptan datos personales ni nada que identifique a alguien.
 - El sitio promete borrar los datos ocultos (metadatos) de los archivos. La subida de archivos **no se puede habilitar sin eso**: el servidor los elimina (autor, ubicación, etc.) antes de publicar, y si falla, el archivo no se publica.
 - El circuito de subida y revisión, y los tres almacenamientos (Azure para lo pendiente, R2 para lo publicado, Garage para lo archivado, al que la API nunca se conecta), están en `docs/subida-de-material.md`. Quien revisa y quien lee nunca ven quién subió el material. **PDFsharp no se actualiza más allá de la 6.2** (MIT): desde la 6.5 es AGPL o comercial.
@@ -48,6 +48,7 @@ Estas reglas aplican siempre, sin excepción, a cualquier agente que trabaje en 
 ### Íconos: Lucide
 
 - Usar siempre los íconos de `@lucide/astro`, importados de a uno: `import House from '@lucide/astro/icons/house'`. No dibujar SVG a mano ni sumar otra librería.
+- El ícono de cada materia está en la base (`MateriasPlanes.Icono`) y lo elige la IA en el JSON del plan. No escribirlos en el código: se ven con `ponerIcono` (`apps/web/src/scripts/iconos.ts`).
 - Son decorativos: el texto accesible va en el enlace o botón.
 
 ### Gestor de paquetes y runtime: Bun

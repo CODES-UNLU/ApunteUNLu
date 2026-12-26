@@ -32,9 +32,13 @@ public interface IAlmacen
 /// Los almacenamientos que usa la API. Garage no está: el servidor propio busca en R2 lo que se archiva. Ver <c>docs/subida-de-material.md</c>.
 /// </summary>
 /// <param name="Pendientes">Azure Blob Storage: lo que falta revisar y lo rechazado hasta que se borra.</param>
-/// <param name="Publicados">Cloudflare R2: lo aprobado, y la primera página de lo archivado.</param>
+/// <param name="Publicados">Cloudflare R2: lo aprobado, sus miniaturas y la primera página de lo archivado.</param>
 public record Almacenes(IAlmacen? Pendientes, IAlmacen? Publicados)
 {
+    /// <summary>Todo es PDF, salvo las miniaturas.</summary>
+    public static string TipoDeContenido(string clave) =>
+        clave.EndsWith(".jpg", StringComparison.Ordinal) ? "image/jpeg" : "application/pdf";
+
     /// <summary>Sin los dos no se puede subir material.</summary>
     public bool Listos => Pendientes is not null && Publicados is not null;
 

@@ -1,3 +1,7 @@
 # El nombre de estos archivos cambia con su contenido, así que el navegador no necesita volver a pedirlos.
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Los íconos de las materias solo cambian si se actualiza Lucide.
+/iconos/*
+  Cache-Control: public, max-age=604800

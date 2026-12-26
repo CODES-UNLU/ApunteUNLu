@@ -15,11 +15,13 @@ interface Props extends HTMLAttributes<'li'> {
 	fondo?: string;
 	/** Dibujo de la portada. Por defecto, un libro. */
 	icono?: Carrera['icono'];
+	/** Nivel del título, según dónde se muestre la tarjeta. */
+	nivel?: 'h2' | 'h3';
 	/** Etiqueta sobre la portada. */
 	etiqueta?: string;
 }
 
-const { href, titulo, detalle, fondo: color = 'bg-anio-1', icono: Dibujo = BookOpen, etiqueta, ...resto } = Astro.props;
+const { href, titulo, detalle, fondo: color = 'bg-anio-1', icono: Dibujo = BookOpen, etiqueta, nivel: Titulo = 'h2', ...resto } = Astro.props;
 const deshabilitada = !href;
 const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 ---
@@ -41,7 +43,7 @@ const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 		aria-hidden="true"
 	>
 		<div class="absolute inset-0 bg-linear-135 from-white/30 via-transparent to-black/15"></div>
-		<Dibujo class="relative size-14 opacity-85 sm:size-20" stroke-width={1.5} />
+		<Dibujo data-dibujo class="relative size-14 opacity-85 sm:size-20" stroke-width={1.5} />
 	</div>
 	{
 		etiqueta && (
@@ -55,9 +57,9 @@ const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 		<!-- Sin portada en celular, el dibujo va al lado del nombre -->
 		{deshabilitada && <Dibujo class="size-8 shrink-0 opacity-70 sm:hidden" stroke-width={1.5} />}
 		<div>
-			<h2 class="text-lg leading-snug font-bold">
+			<Titulo class="text-lg leading-snug font-bold">
 				{href ? <a href={href} class="outline-none after:absolute after:inset-0">{titulo}</a> : titulo}
-			</h2>
+			</Titulo>
 			<p data-detalle class="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400">{detalle}</p>
 		</div>
 	</div>

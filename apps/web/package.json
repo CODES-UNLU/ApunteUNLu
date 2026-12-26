@@ -16,6 +16,7 @@
     "astro": "^7.5.3",
     "fflate": "0.8.4",
     "glyphtex-engine": "0.1.7",
+    "pdfjs-dist": "6.5.438",
     "reamkit": "1.40.1",
     "tailwindcss": "^4.3.5"
   }

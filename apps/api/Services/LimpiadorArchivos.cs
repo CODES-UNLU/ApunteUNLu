@@ -22,6 +22,7 @@ public class LimpiadorArchivos(ILogger<LimpiadorArchivos> logger)
     public const int MaximoPaginas = 300;
 
     private const int MaximoLado = 2200;
+    private const int MaximoLadoMiniatura = 800;
     private const long MaximoPixeles = 60_000_000;
     private const float AnchoPagina = 595; // A4, en puntos.
 
@@ -54,6 +55,27 @@ public class LimpiadorArchivos(ILogger<LimpiadorArchivos> logger)
         {
             turno.Release();
         }
+    }
+
+    /// <summary>
+    /// Comprueba que la miniatura que arma el navegador sea una imagen JPEG chica y le quita los datos ocultos.
+    /// No la vuelve a dibujar, para no gastar CPU.
+    /// </summary>
+    public static byte[] LimpiarMiniatura(byte[] imagen)
+    {
+        try
+        {
+            using var datos = SKData.CreateCopy(imagen);
+            using var codec = SKCodec.Create(datos);
+            if (codec is { EncodedFormat: SKEncodedImageFormat.Jpeg }
+                && codec.Info.Width <= MaximoLadoMiniatura && codec.Info.Height <= MaximoLadoMiniatura)
+                return LimpiarJpeg(imagen);
+        }
+        catch (InvalidDataException)
+        {
+            // Se rechaza abajo.
+        }
+        throw new ArchivoInvalidoException("La vista previa no es una imagen válida.");
     }
 
     private ArchivoLimpio Limpiar(IReadOnlyList<byte[]> archivos)

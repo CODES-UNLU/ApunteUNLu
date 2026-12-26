@@ -41,7 +41,7 @@ public class AlmacenS3(IAmazonS3 cliente, string bucket) : IAlmacen
             Key = clave,
             InputStream = contenido,
             AutoCloseStream = false,
-            ContentType = "application/pdf",
+            ContentType = Almacenes.TipoDeContenido(clave),
             // R2 no admite la firma por partes que usa el SDK. Sin HTTPS, el contenido sí tiene que ir firmado.
             UseChunkEncoding = false,
             DisablePayloadSigning = UsaHttps,
@@ -98,7 +98,7 @@ public class AlmacenS3(IAmazonS3 cliente, string bucket) : IAlmacen
             Expires = DateTime.UtcNow + plazo,
             Protocol = UsaHttps ? Protocol.HTTPS : Protocol.HTTP,
         };
-        pedido.ResponseHeaderOverrides.ContentType = "application/pdf";
+        pedido.ResponseHeaderOverrides.ContentType = Almacenes.TipoDeContenido(clave);
         pedido.ResponseHeaderOverrides.ContentDisposition = disposicion;
         pedido.ResponseHeaderOverrides.CacheControl = "private, no-store";
         return await cliente.GetPreSignedURLAsync(pedido);

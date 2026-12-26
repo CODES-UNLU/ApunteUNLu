@@ -19,7 +19,7 @@ public class AlmacenAzure(BlobContainerClient contenedor) : IAlmacen
     public Task GuardarAsync(string clave, Stream contenido, CancellationToken cancellationToken) =>
         contenedor.GetBlobClient(clave).UploadAsync(
             contenido,
-            new BlobUploadOptions { HttpHeaders = new BlobHttpHeaders { ContentType = "application/pdf" } },
+            new BlobUploadOptions { HttpHeaders = new BlobHttpHeaders { ContentType = Almacenes.TipoDeContenido(clave) } },
             cancellationToken);
 
     public async Task<Stream?> AbrirAsync(string clave, CancellationToken cancellationToken)
@@ -64,7 +64,7 @@ public class AlmacenAzure(BlobContainerClient contenedor) : IAlmacen
         var permiso = new BlobSasBuilder(BlobSasPermissions.Read, DateTimeOffset.UtcNow + plazo)
         {
             ContentDisposition = disposicion,
-            ContentType = "application/pdf",
+            ContentType = Almacenes.TipoDeContenido(clave),
             CacheControl = "private, no-store",
         };
         return Task.FromResult<string?>(archivo.GenerateSasUri(permiso).AbsoluteUri);
