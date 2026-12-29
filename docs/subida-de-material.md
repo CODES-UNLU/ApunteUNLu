@@ -47,6 +47,14 @@ El listado de cada materia muestra una imagen chica de la primera página de cad
 [{ "AllowedOrigins": ["https://apuntes.codesunlu.com.ar"], "AllowedMethods": ["GET"] }]
 ```
 
+### Visitas
+
+El listado de cada materia muestra cuántas veces se abrió cada archivo.
+
+- Suma `GET /api/material/{id}/archivo`, hasta **una visita por persona y por día**. No cuenta abrir lo pendiente, la primera página de lo archivado ni la lectura que hace el sitio para crear la miniatura.
+- En la base queda solo el total (`Materiales.Visitas`), **nunca quién lo abrió**. Para no repetir, la API lo recuerda en memoria: si se reinicia o se duerme, puede volver a contar a la misma persona.
+- Si se revierte la aprobación y se vuelve a aprobar, el total se conserva.
+
 ### Archivado
 
 **La API nunca se conecta a Garage**: así el servidor propio no necesita un túnel ni atender lecturas. Solo baja de R2 lo que se archiva.

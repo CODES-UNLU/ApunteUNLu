@@ -76,6 +76,7 @@ builder.Services.AddSingleton<LimpiadorArchivos>();
 builder.Services.AddSingleton<TareasMaterial>();
 builder.Services.AddHostedService(servicios => servicios.GetRequiredService<TareasMaterial>());
 
+builder.Services.AddMemoryCache();
 builder.Services.AddLimiteAperturas();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();

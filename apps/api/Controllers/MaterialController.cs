@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 
 namespace Api.Controllers;
@@ -22,7 +23,7 @@ namespace Api.Controllers;
 [Route("api/material")]
 public class MaterialController(
     AppDbContext dbContext, Almacenes almacenes, LimpiadorArchivos limpiador, TareasMaterial tareas,
-    ILogger<MaterialController> logger) : ControllerBase
+    IMemoryCache cache, ILogger<MaterialController> logger) : ControllerBase
 {
     /// <summary>Menos que los 30 MB que acepta IIS por defecto en Azure, contando el resto del formulario.</summary>
     public const int MaximoBytes = 25 * 1024 * 1024;
@@ -71,7 +72,7 @@ public class MaterialController(
             {
                 m.TieneMiniatura,
                 Datos = new MaterialDto(m.Id, m.Tipo!, m.Titulo!, m.Anio, m.Paginas, m.Tamano, m.MateriaCodigo,
-                    m.EnArchivo && !m.EnPublicados, m.Pedidos.Any(p => p.UsuarioId == usuarioId), null),
+                    m.EnArchivo && !m.EnPublicados, m.Pedidos.Any(p => p.UsuarioId == usuarioId), m.Visitas, null),
             })
             .ToListAsync(cancellationToken);
 
@@ -463,11 +464,13 @@ public class MaterialController(
                 "No pudimos abrir el archivo. Probá de nuevo más tarde.",
                 statusCode: StatusCodes.Status503ServiceUnavailable);
 
-        // Alcanza con anotarlo una vez por día. Ver la muestra no cuenta.
-        if (publicado && !archivado && material.UltimaLectura < DateTimeOffset.UtcNow.AddDays(-1))
+        // Ver la muestra no cuenta.
+        if (publicado && !archivado && EsVisitaNueva(id))
             await dbContext.Materiales
                 .Where(m => m.Id == id)
-                .ExecuteUpdateAsync(m => m.SetProperty(x => x.UltimaLectura, DateTimeOffset.UtcNow), cancellationToken);
+                .ExecuteUpdateAsync(m => m
+                    .SetProperty(x => x.Visitas, x => x.Visitas + 1)
+                    .SetProperty(x => x.UltimaLectura, DateTimeOffset.UtcNow), cancellationToken);
 
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
@@ -481,6 +484,21 @@ public class MaterialController(
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.ContentDisposition = disposicion;
         return File(archivo, "application/pdf");
+    }
+
+    /// <summary>
+    /// Cuenta una visita por persona y por día. Quién abrió qué queda solo en memoria, así que si la API se reinicia o se
+    /// duerme puede contar de nuevo. No cuenta cuando el código del sitio lee el archivo para crear la miniatura.
+    /// </summary>
+    private bool EsVisitaNueva(Guid materialId)
+    {
+        if (Request.Headers["Sec-Fetch-Dest"] == "empty")
+            return false;
+        var clave = ("visita", materialId, UsuarioId);
+        if (cache.TryGetValue(clave, out _))
+            return false;
+        cache.Set(clave, true, TimeSpan.FromDays(1));
+        return true;
     }
 
     /// <summary>Igual que en el listado: si la carrera se cierra, su material deja de verse.</summary>

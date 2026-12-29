@@ -61,6 +61,11 @@ public class Material
     /// <summary>Última vez que alguien abrió el archivo completo o, si nadie lo abrió, cuándo se aprobó.</summary>
     public DateTimeOffset UltimaLectura { get; set; } = DateTimeOffset.UtcNow;
 
+    /// <summary>
+    /// Cuántas veces se abrió ya publicado, hasta una por persona y por día. No se guarda quién lo abrió.
+    /// </summary>
+    public int Visitas { get; set; }
+
     /// <summary>Evita que dos personas decidan a la vez.</summary>
     public uint Version { get; set; }
 

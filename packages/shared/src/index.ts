@@ -151,6 +151,8 @@ export interface MaterialPublicado {
   archivado: boolean;
   /** El usuario ya lo pidió. */
   pedido: boolean;
+  /** Cuántas veces se abrió, hasta una por persona y por día. */
+  visitas: number;
   /** Enlace que vence a la imagen de la primera página. `null` si no tiene. */
   miniatura: string | null;
 }

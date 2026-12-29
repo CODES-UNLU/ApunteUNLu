@@ -1,6 +1,7 @@
 ---
 // Una sola página por carrera: la materia va en la dirección (?codigo=11271), porque las materias están en la base.
 import ExternalLink from '@lucide/astro/icons/external-link';
+import Eye from '@lucide/astro/icons/eye';
 import FileText from '@lucide/astro/icons/file-text';
 import Menu from '@lucide/astro/icons/menu';
 import X from '@lucide/astro/icons/x';
@@ -145,6 +146,10 @@ const enlace =
 				<span class="min-w-0">
 					<span data-titulo class="block font-medium break-words text-brand-700 underline underline-offset-2 dark:text-brand-300"></span>
 					<span data-detalle class="block text-sm text-neutral-600 dark:text-neutral-400"></span>
+					<span class="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-brand-700 px-2.5 py-1 text-sm font-medium text-white">
+						<Eye class="size-4" />
+						<span><span data-visitas></span><span data-unidad class="sr-only"></span></span>
+					</span>
 				</span>
 			</a>
 			<div data-archivado hidden class="pb-4">
@@ -308,9 +313,15 @@ const enlace =
 						fila.querySelector('a')!.href = direccionArchivo(uno.id);
 						fila.querySelector('[data-titulo]')!.textContent = uno.titulo;
 						const otra = uno.materiaCodigo !== codigo && planes.flatMap((plan) => buscar(plan, uno.materiaCodigo) ?? [])[0];
-						fila.querySelector('[data-detalle]')!.textContent = [uno.anio, describirArchivo(uno), otra && `De ${nombreMateria(otra)}`]
+						fila.querySelector('[data-detalle]')!.textContent = [
+							uno.anio,
+							describirArchivo(uno),
+							otra && `De ${nombreMateria(otra)}`,
+						]
 							.filter(Boolean)
 							.join(' · ');
+						fila.querySelector('[data-visitas]')!.textContent = uno.visitas.toLocaleString('es-AR');
+						fila.querySelector('[data-unidad]')!.textContent = uno.visitas === 1 ? ' visita' : ' visitas';
 						if (uno.miniatura) mostrarMiniatura(fila, uno.miniatura);
 						if (uno.archivado) mostrarArchivado(fila, uno);
 						return fila;

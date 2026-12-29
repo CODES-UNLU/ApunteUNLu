@@ -6,10 +6,11 @@ namespace Api.DTOs;
 /// <param name="MateriaCodigo">Puede ser el de una materia equivalente a la que se consultó.</param>
 /// <param name="Archivado">Solo se puede abrir la primera página. El resto hay que pedirlo.</param>
 /// <param name="Pedido">El usuario ya lo pidió.</param>
+/// <param name="Visitas">Cuántas veces se abrió, hasta una por persona y por día.</param>
 /// <param name="Miniatura">Enlace que vence a la imagen de la primera página. Vacío si no tiene.</param>
 public record MaterialDto(
     Guid Id, string Tipo, string Titulo, int? Anio, int Paginas, long Tamano, string MateriaCodigo,
-    bool Archivado, bool Pedido, string? Miniatura = null)
+    bool Archivado, bool Pedido, int Visitas, string? Miniatura = null)
 {
     public const int LargoTitulo = 120;
     public const int LargoMotivo = 500;
