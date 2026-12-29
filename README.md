@@ -98,7 +98,7 @@ Se ejecutan desde la raíz del proyecto:
 | `bun run build:api`     | Compila la API                                       |
 | `bun run build`         | Genera el sitio de producción en `apps/web/dist/`    |
 | `bun run preview`       | Previsualiza el build antes de desplegar             |
-| `bun run test`          | Prueba la conversión de Word de la web               |
+| `bun run test`          | Prueba la web y los scripts                          |
 | `bun run test:api`      | Prueba que la API borre los datos ocultos            |
 | `bun run check:agentes` | Verifica que `AGENTS.md` y `CLAUDE.md` sean idénticos |
 | `bun run astro ...`     | Ejecuta comandos de la CLI de Astro                  |
@@ -117,6 +117,8 @@ Para que no se desincronicen:
 - `bun run check:agentes` (`scripts/check-agentes.mjs`) compara ambos archivos.
 - Corre automáticamente antes de `bun run build` (en el script `prebuild`), así que el build falla si difieren.
 - Para cambiar una regla, editá `CLAUDE.md` y copiá el archivo sobre `AGENTS.md`.
+
+Con Claude Code, quien revisa una carrera puede subir una carpeta entera con `/subir-apuntes <carpeta>`. Ver [`docs/subida-de-material.md`](docs/subida-de-material.md#subir-una-carpeta-con-claude-code).
 
 Las reglas principales son:
 
@@ -149,9 +151,11 @@ Las reglas principales son:
 │   └── api-tests/          # Pruebas de la API
 ├── packages/
 │   └── shared/             # Tipos TypeScript de las respuestas de la API
+├── .claude/skills/         # Tareas para Claude Code
 ├── docs/                   # Planes de estudio, instrucciones para cargarlos y decisiones
 ├── scripts/
-│   └── check-agentes.mjs   # Verifica que AGENTS.md y CLAUDE.md sean iguales
+│   ├── check-agentes.mjs   # Verifica que AGENTS.md y CLAUDE.md sean iguales
+│   └── subir-apuntes.ts    # Sube y aprueba una carpeta. Lo usa la skill /subir-apuntes
 ├── AGENTS.md               # Reglas para agentes de IA
 ├── CLAUDE.md               # Reglas para Claude Code
 ├── global.json             # Versión del SDK de .NET

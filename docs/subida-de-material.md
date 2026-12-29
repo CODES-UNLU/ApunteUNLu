@@ -125,6 +125,20 @@ La API está en el plan gratuito de Azure App Service (F1), que tiene dos límit
 - **Se duerme sin uso**, porque no tiene Always On. La tarea corre dentro de la API, así que los plazos se cumplen recién cuando alguien entra al sitio.
 - **165 MB de salida.** Abrir un PDF no los gasta, porque va directo desde el almacenamiento. Subirlo sí: la API lo copia una vez a Azure Blob Storage y, si se aprueba, otra a R2. Un archivo de 5 MB aprobado gasta unos 10 MB.
 
+## Subir una carpeta con Claude Code
+
+Para quien revisa una carrera y tiene mucho material junto. La skill `/subir-apuntes <carpeta>` (`.claude/skills/subir-apuntes`) mira cada archivo, elige materia, tipo, título y carpeta, y **muestra una tabla. Recién con el OK** lo sube y lo aprueba. Lo que tiene datos personales o dudas queda pendiente en `/revision`.
+
+- **No hay nada nuevo en la API:** `scripts/subir-apuntes.ts` usa los mismos pedidos que el sitio, así que valen la limpieza, los permisos y los límites de siempre. La decisión queda en `/registro` a nombre de quien dio el OK.
+- **Sesión:** se guarda una vez con `bun scripts/subir-apuntes.ts sesion`, en la terminal propia y nunca en el chat. Copia la cookie del navegador en `~/.config/apuntes/sesion`. **Quien tenga ese archivo puede hacer todo lo que hace tu cuenta**: no compartirlo y borrarlo si no se usa más.
+- **El OK vale para lo que se mostró:** la tabla da un código que deja de servir si cambia el lote o algún archivo.
+- **Se puede cortar:** el avance queda en `apuntes-lote.json`, dentro de la carpeta. El mismo comando sigue desde ahí.
+- **Salida de la API:** frena a los 130 MB por día, para dejarle lugar al sitio. Cuenta solo lo que se subió desde esa computadora.
+- **Privacidad:** el contenido de los archivos le llega al proveedor de la IA. Usarla solo con archivos propios, nunca con lo pendiente que subieron otras personas.
+- Solo PDF y fotos. Necesita `poppler` (`pdfinfo`, `pdftotext` y `pdftoppm`).
+
+Para probarla sin tocar el sitio: `APUNTES_URL=http://localhost:5119` y `APUNTES_CONFIG` con otra carpeta para la sesión.
+
 ## Datos ocultos
 
 El sitio promete borrarlos, así que esto no se puede debilitar. Se hace en `LimpiadorArchivos`, antes de guardar:
