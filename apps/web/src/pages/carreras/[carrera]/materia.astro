@@ -143,11 +143,16 @@ const enlace =
 					<FileText class="size-6 text-brand-700 dark:text-brand-300" />
 					<img data-miniatura hidden alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="size-full object-contain" />
 				</span>
-				<span class="min-w-0">
-					<span data-titulo class="block font-medium break-words text-brand-700 underline underline-offset-2 dark:text-brand-300"></span>
-					<span data-detalle class="block text-sm text-neutral-600 dark:text-neutral-400"></span>
-					<span class="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-brand-700 px-2.5 py-1 text-sm font-medium text-white">
-						<Eye class="size-4" />
+				<!-- Las visitas van abajo en el celular, y a la derecha cuando hay lugar. -->
+				<span class="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+					<span class="max-w-full min-w-0">
+						<span data-titulo class="block font-medium wrap-anywhere text-brand-700 underline underline-offset-2 dark:text-brand-300"></span>
+						<span data-detalle class="block text-sm text-neutral-600 dark:text-neutral-400"></span>
+					</span>
+					<span
+						class="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-brand-700 px-2.5 py-1 text-sm font-medium text-white sm:gap-2 sm:px-4 sm:py-2 sm:text-base"
+					>
+						<Eye class="size-4 sm:size-5" />
 						<span><span data-visitas></span><span data-unidad class="sr-only"></span></span>
 					</span>
 				</span>
