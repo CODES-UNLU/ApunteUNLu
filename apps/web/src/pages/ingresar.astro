@@ -9,11 +9,14 @@ import Tarjeta from '../components/Tarjeta.astro';
 import { tipos } from '../data/tipos';
 ---
 
-<Layout title="Ingresar · Apuntes" ubicacion="Ingresar" requiereSesion={false} navegacion={false}>
-	<div class="mx-auto max-w-5xl">
+<Layout title="Ingresar · Apuntes" ubicacion="Ingresar" requiereSesion={false} navegacion={false} centrado>
+	<div class="mx-auto w-full max-w-5xl">
 		<Tarjeta>
-			<div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
-				<section aria-labelledby="titulo-ingreso" class="lg:order-last">
+			<div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24.5rem] lg:gap-10">
+				<section
+					aria-labelledby="titulo-ingreso"
+					class="lg:order-last lg:flex lg:flex-col lg:justify-center lg:border-l lg:border-neutral-200 lg:pl-10 dark:lg:border-neutral-700"
+				>
 					<h1 id="titulo-ingreso" class="font-display text-2xl font-bold">Ingresá a Apuntes</h1>
 					<p class="mt-2 leading-relaxed">Para ver y compartir material tenés que iniciar sesión con tu cuenta de Google.</p>
 					<p id="error-ingreso" role="alert" hidden class="mt-4 rounded-md bg-anio-5 px-4 py-3 font-medium text-white">
