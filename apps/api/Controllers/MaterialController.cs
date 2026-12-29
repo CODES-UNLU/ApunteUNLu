@@ -52,16 +52,7 @@ public class MaterialController(
         [FromQuery] string carreraId, [FromQuery] string codigo, CancellationToken cancellationToken)
     {
         var usuarioId = UsuarioId;
-        // Las equivalencias van del plan anterior al nuevo, pero el material sirve en los dos sentidos.
-        var codigos = await dbContext.MateriasPlanes
-            .Where(m => m.CarreraId == carreraId && (m.Codigo == codigo || m.Equivalencias.Contains(codigo)))
-            .Select(m => new { m.Codigo, m.Equivalencias })
-            .ToListAsync(cancellationToken);
-        var servibles = codigos
-            .SelectMany(m => m.Codigo == codigo ? m.Equivalencias.Append(codigo) : [m.Codigo])
-            .Append(codigo)
-            .Distinct()
-            .ToList();
+        var servibles = await CodigosServiblesAsync(carreraId, codigo, cancellationToken);
 
         var materiales = await dbContext.Materiales
             .Where(m => m.Estado == EstadosMaterial.Aprobado
@@ -74,8 +65,9 @@ public class MaterialController(
             .Select(m => new
             {
                 m.TieneMiniatura,
-                Datos = new MaterialDto(m.Id, m.Tipo!, m.Titulo!, m.Anio, m.Paginas, m.Tamano, m.PlanNumero, m.MateriaCodigo,
-                    m.EnArchivo && !m.EnPublicados, m.Pedidos.Any(p => p.UsuarioId == usuarioId), m.Visitas, null),
+                Datos = new MaterialDto(m.Id, m.Tipo!, m.Titulo!, m.Anio, m.Carpeta, m.Paginas, m.Tamano,
+                    m.PlanNumero, m.MateriaCodigo, m.EnArchivo && !m.EnPublicados,
+                    m.Pedidos.Any(p => p.UsuarioId == usuarioId), m.Visitas, null),
             })
             .ToListAsync(cancellationToken);
 
@@ -86,6 +78,42 @@ public class MaterialController(
                 ? material.Datos with { Miniatura = await EnlazarMiniatura(material.Datos.Id, cancellationToken) }
                 : material.Datos);
         return listado;
+    }
+
+    /// <summary>
+    /// Carpetas ya usadas en lo publicado de una materia y sus equivalentes, para sugerirlas al aprobar.
+    /// </summary>
+    [HttpGet("carpetas")]
+    public async Task<ActionResult<List<string>>> ListarCarpetas(
+        [FromQuery] string carreraId, [FromQuery] string codigo, CancellationToken cancellationToken)
+    {
+        if (!await PuedeRevisar(carreraId, cancellationToken))
+            return Forbid();
+        var servibles = await CodigosServiblesAsync(carreraId, codigo, cancellationToken);
+        return await dbContext.Materiales
+            .Where(m => m.Estado == EstadosMaterial.Aprobado
+                && m.CarreraId == carreraId
+                && servibles.Contains(m.MateriaCodigo)
+                && m.Carpeta != null)
+            .Select(m => m.Carpeta!)
+            .Distinct()
+            .OrderBy(c => c)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>Las equivalencias van del plan anterior al nuevo, pero el material sirve en los dos sentidos.</summary>
+    private async Task<List<string>> CodigosServiblesAsync(
+        string carreraId, string codigo, CancellationToken cancellationToken)
+    {
+        var codigos = await dbContext.MateriasPlanes
+            .Where(m => m.CarreraId == carreraId && (m.Codigo == codigo || m.Equivalencias.Contains(codigo)))
+            .Select(m => new { m.Codigo, m.Equivalencias })
+            .ToListAsync(cancellationToken);
+        return codigos
+            .SelectMany(m => m.Codigo == codigo ? m.Equivalencias.Append(codigo) : [m.Codigo])
+            .Append(codigo)
+            .Distinct()
+            .ToList();
     }
 
     /// <summary>
@@ -263,7 +291,7 @@ public class MaterialController(
                 dbContext.MateriasPlanes
                     .Where(x => x.CarreraId == m.CarreraId && x.PlanNumero == m.PlanNumero && x.Codigo == m.MateriaCodigo)
                     .Select(x => x.Nombre).FirstOrDefault(),
-                m.Paginas, m.Tamano, m.SubidoEn, m.Estado, m.Tipo, m.Titulo, m.Anio, m.MotivoRechazo, m.DecididoEn,
+                m.Paginas, m.Tamano, m.SubidoEn, m.Estado, m.Tipo, m.Titulo, m.Anio, m.Carpeta, m.MotivoRechazo, m.DecididoEn,
                 esAdministrador
                     ? m.Decisiones.OrderByDescending(d => d.Id).Select(d => d.Usuario!.Email).FirstOrDefault()
                     : null,
@@ -343,7 +371,7 @@ public class MaterialController(
             .OrderByDescending(m => m.DecididoEn)
             .ThenBy(m => m.Id)
             .Select(m => new RevisionRegistradaDto(
-                m.Id, m.Estado, m.Tipo, m.Titulo, m.Anio, m.PlanNumero, m.MateriaCodigo,
+                m.Id, m.Estado, m.Tipo, m.Titulo, m.Anio, m.Carpeta, m.PlanNumero, m.MateriaCodigo,
                 dbContext.MateriasPlanes
                     .Where(x => x.CarreraId == m.CarreraId && x.PlanNumero == m.PlanNumero && x.Codigo == m.MateriaCodigo)
                     .Select(x => x.Nombre).FirstOrDefault(),
@@ -361,7 +389,7 @@ public class MaterialController(
         // Se busca acá y no en la base, que para ignorar las tildes necesita una extensión.
         var encontradas = (await consulta.ToListAsync(cancellationToken)).FindAll(r =>
         {
-            var texto = Normalizar($"{r.Titulo} {r.Materia} {r.MateriaCodigo} {r.MotivoRechazo} {r.DecididoPor}");
+            var texto = Normalizar($"{r.Titulo} {r.Carpeta} {r.Materia} {r.MateriaCodigo} {r.MotivoRechazo} {r.DecididoPor}");
             return palabras.All(texto.Contains);
         });
         return new RegistroDto(encontradas.Count, encontradas.Skip(salto).Take(RegistroPorPagina).ToList());
@@ -394,6 +422,7 @@ public class MaterialController(
             material.Tipo = datos.Tipo;
             material.Titulo = datos.Titulo.Trim();
             material.Anio = datos.Anio;
+            material.Carpeta = string.IsNullOrWhiteSpace(datos.Carpeta) ? null : datos.Carpeta.Trim();
             material.UltimaLectura = DateTimeOffset.UtcNow;
         }, cancellationToken);
     }

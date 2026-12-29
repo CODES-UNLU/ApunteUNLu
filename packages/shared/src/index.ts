@@ -142,6 +142,8 @@ export interface MaterialPublicado {
   tipo: TipoMaterial;
   titulo: string;
   anio: number | null;
+  /** Agrupación opcional dentro de su tipo, como «Cap 1» o «Resúmenes». */
+  carpeta: string | null;
   paginas: number;
   /** En bytes. */
   tamano: number;
@@ -212,6 +214,7 @@ export interface MaterialEnRevision {
   /** Si está pendiente, el provisorio que puso quien lo subió. */
   titulo: string | null;
   anio: number | null;
+  carpeta: string | null;
   motivoRechazo: string | null;
   decididoEn: string | null;
   /** Sólo lo recibe la administración general. */
@@ -230,6 +233,7 @@ export interface RevisionRegistrada {
   tipo: TipoMaterial | null;
   titulo: string | null;
   anio: number | null;
+  carpeta: string | null;
   planNumero: string;
   materiaCodigo: string;
   /** `null` si la materia ya no está en el plan. */

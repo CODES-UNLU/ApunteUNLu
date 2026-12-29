@@ -1,13 +1,16 @@
 ---
 // Una sola página por carrera: la materia va en la dirección (?codigo=11271), porque las materias están en la base.
+import ChevronDown from '@lucide/astro/icons/chevron-down';
 import ExternalLink from '@lucide/astro/icons/external-link';
 import Eye from '@lucide/astro/icons/eye';
 import FileText from '@lucide/astro/icons/file-text';
+import Folder from '@lucide/astro/icons/folder';
 import Menu from '@lucide/astro/icons/menu';
 import X from '@lucide/astro/icons/x';
 import type { GetStaticPaths } from 'astro';
 import Layout from '../../../layouts/Layout.astro';
 import Boton from '../../../components/Boton.astro';
+import Buscador from '../../../components/Buscador.astro';
 import CarreraAbierta from '../../../components/CarreraAbierta.astro';
 import MenuTipos from '../../../components/MenuTipos.astro';
 import Tarjeta from '../../../components/Tarjeta.astro';
@@ -94,13 +97,18 @@ const enlace =
 					</Tarjeta>
 				</div>
 
+				<form id="buscar-material" role="search" hidden class="max-w-md [&[hidden]]:hidden">
+					<Buscador etiqueta="Buscar en el material de esta materia" class="sm:w-full" />
+				</form>
+
 				{
 					tipos.map((tipo) => (
 						<div data-tipo={tipo.id}>
 							<Tarjeta>
 								<TituloSeccion>{tipo.titulo}</TituloSeccion>
 								<p data-vacio data-texto={tipo.vacio} class="mt-4 text-neutral-600 dark:text-neutral-400">Cargando…</p>
-								<ul data-material class="mt-4 divide-y divide-neutral-200 empty:hidden dark:divide-neutral-700"></ul>
+								<ul data-material class="mt-4 divide-y divide-neutral-200 empty:hidden dark:divide-neutral-700 [&[hidden]]:hidden"></ul>
+								<div data-carpetas class="mt-4 grid gap-3 empty:hidden [&[hidden]]:hidden"></div>
 							</Tarjeta>
 						</div>
 					))
@@ -170,19 +178,41 @@ const enlace =
 			</div>
 		</li>
 	</template>
+	<template id="plantilla-carpeta">
+		<details class="group rounded-md border border-neutral-200 dark:border-neutral-700 [&[hidden]]:hidden">
+			<summary
+				class="flex min-h-11 cursor-pointer list-none items-center gap-2.5 px-3.5 py-2.5 font-medium transition hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-brand-600 dark:hover:bg-neutral-800/60 dark:focus-visible:outline-brand-300 [&::-webkit-details-marker]:hidden"
+			>
+				<Folder class="size-5 shrink-0 text-brand-700 dark:text-brand-300" />
+				<span data-nombre class="min-w-0 flex-1 wrap-anywhere"></span>
+				<span data-cantidad class="shrink-0 text-sm font-normal text-neutral-600 dark:text-neutral-400"></span>
+				<ChevronDown
+					class="size-5 shrink-0 text-neutral-500 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none dark:text-neutral-400"
+				/>
+			</summary>
+			<ul
+				data-lista
+				class="divide-y divide-neutral-200 border-t border-neutral-200 px-3.5 dark:divide-neutral-700 dark:border-neutral-700"
+			></ul>
+		</details>
+	</template>
 	<template id="plantilla-enlace"><li><a class={enlace}></a> <span class="text-sm text-neutral-600 dark:text-neutral-400"></span></li></template>
 </Layout>
 
 <script>
 	import type { MaterialPublicado, MateriaDePlan, Plan } from '@apunteunlu/shared';
 	import { clonar, enviar, obtener } from '../../../scripts/api';
-	import { describirArchivo, direccionArchivo } from '../../../scripts/material';
+	import { coincide } from '../../../scripts/busqueda';
+	import { agruparMaterial, describirArchivo, direccionArchivo } from '../../../scripts/material';
 	import { direccionMateria, momento, nombreMateria, nombrePlan, obtenerPlanes, origenMaterial } from '../../../scripts/planes';
 
 	const estado = document.querySelector<HTMLElement>('#materia-estado')!;
 	const contenido = document.querySelector<HTMLElement>('#materia')!;
 	const equivalencias = document.querySelector<HTMLElement>('#equivalencias')!;
+	const buscador = document.querySelector<HTMLFormElement>('#buscar-material')!;
+	const campoBusqueda = buscador.querySelector<HTMLInputElement>('[name="texto"]')!;
 	const carrera = estado.dataset.carrera!;
+	const contarArchivos = (cantidad: number) => `${cantidad} ${cantidad === 1 ? 'archivo' : 'archivos'}`;
 	const plantilla = (nombre: string) => document.querySelector<HTMLTemplateElement>(`#plantilla-${nombre}`)!;
 	const buscar = (plan: Plan, codigo: string) => plan.materias.find((materia) => materia.codigo === codigo);
 	/** "11072 y 11073", con los nombres. */
@@ -300,6 +330,97 @@ const enlace =
 		});
 	}
 
+	interface FilaMaterial {
+		elemento: HTMLElement;
+		texto: string;
+	}
+
+	interface CarpetaMaterial {
+		bloque: HTMLDetailsElement;
+		cantidad: HTMLElement;
+		abiertaPorDefecto: boolean;
+		filas: FilaMaterial[];
+		cargarMiniaturas: () => void;
+	}
+
+	interface SeccionMaterial {
+		vacio: HTMLElement;
+		listaSueltos: HTMLElement;
+		contenedorCarpetas: HTMLElement;
+		totalOriginal: number;
+		sueltos: FilaMaterial[];
+		carpetas: CarpetaMaterial[];
+	}
+
+	let seccionesCargadas: SeccionMaterial[] = [];
+
+	function crearFilaMaterial(planes: Plan[], codigo: string, uno: MaterialPublicado, diferirMiniatura: boolean): FilaMaterial {
+		const fila = clonar<HTMLElement>(plantilla('material'));
+		const origen = origenMaterial(planes, codigo, uno);
+		fila.querySelector('a')!.href = direccionArchivo(uno.id);
+		fila.querySelector('[data-titulo]')!.textContent = uno.titulo;
+		fila.querySelector('[data-detalle]')!.textContent = [uno.anio, describirArchivo(uno), origen].filter(Boolean).join(' · ');
+		fila.querySelector('[data-visitas]')!.textContent = uno.visitas.toLocaleString('es-AR');
+		fila.querySelector('[data-unidad]')!.textContent = uno.visitas === 1 ? ' visita' : ' visitas';
+		if (uno.miniatura) {
+			if (diferirMiniatura) fila.dataset.miniaturaPendiente = uno.miniatura;
+			else mostrarMiniatura(fila, uno.miniatura);
+		}
+		if (uno.archivado) mostrarArchivado(fila, uno);
+		return {
+			elemento: fila,
+			texto: [uno.titulo, uno.carpeta, uno.anio, origen].filter(Boolean).join(' '),
+		};
+	}
+
+	function filtrarMaterial() {
+		const consulta = campoBusqueda.value.trim();
+		for (const seccion of seccionesCargadas) {
+			let visibles = 0;
+			let sueltosVisibles = 0;
+			for (const fila of seccion.sueltos) {
+				const ok = !consulta || coincide(fila.texto, consulta);
+				fila.elemento.hidden = !ok;
+				if (ok) {
+					sueltosVisibles++;
+					visibles++;
+				}
+			}
+			let carpetasVisibles = 0;
+			for (const carpeta of seccion.carpetas) {
+				let enCarpeta = 0;
+				for (const fila of carpeta.filas) {
+					const ok = !consulta || coincide(fila.texto, consulta);
+					fila.elemento.hidden = !ok;
+					if (ok) enCarpeta++;
+				}
+				carpeta.bloque.hidden = enCarpeta === 0;
+				if (enCarpeta > 0) {
+					carpetasVisibles++;
+					visibles += enCarpeta;
+				}
+				if (consulta) {
+					carpeta.cantidad.textContent = `${enCarpeta} de ${carpeta.filas.length}`;
+					if (enCarpeta > 0) {
+						carpeta.bloque.open = true;
+						carpeta.cargarMiniaturas();
+					}
+				} else {
+					carpeta.cantidad.textContent = contarArchivos(carpeta.filas.length);
+					carpeta.bloque.open = carpeta.abiertaPorDefecto;
+				}
+			}
+			seccion.listaSueltos.hidden = sueltosVisibles === 0;
+			seccion.contenedorCarpetas.hidden = carpetasVisibles === 0;
+			seccion.vacio.hidden = visibles > 0;
+			seccion.vacio.textContent =
+				consulta && seccion.totalOriginal > 0 ? 'No encontramos material con esa búsqueda.' : seccion.vacio.dataset.texto!;
+		}
+	}
+
+	buscador.addEventListener('submit', (evento) => evento.preventDefault());
+	campoBusqueda.addEventListener('input', filtrarMaterial);
+
 	/** Completa cada tipo con lo publicado en esta materia y en sus equivalentes. */
 	async function cargarMaterial(planes: Plan[], codigo: string) {
 		const secciones = [...contenido.querySelectorAll<HTMLElement>('[data-tipo]')];
@@ -307,31 +428,59 @@ const enlace =
 			const material = await obtener<MaterialPublicado[]>(
 				`/api/material?carreraId=${encodeURIComponent(carrera)}&codigo=${encodeURIComponent(codigo)}`,
 			);
-			for (const seccion of secciones) {
+			let hayCarpetas = false;
+			seccionesCargadas = secciones.map((seccion) => {
 				const propios = material.filter(({ tipo }) => tipo === seccion.dataset.tipo);
+				const { sueltos, carpetas } = agruparMaterial(propios);
+				if (carpetas.length > 0) hayCarpetas = true;
+
 				const vacio = seccion.querySelector<HTMLElement>('[data-vacio]')!;
+				const listaSueltos = seccion.querySelector<HTMLElement>('[data-material]')!;
+				const contenedorCarpetas = seccion.querySelector<HTMLElement>('[data-carpetas]')!;
+
+				const filasSueltos = sueltos.map((uno) => crearFilaMaterial(planes, codigo, uno, false));
+				listaSueltos.replaceChildren(...filasSueltos.map(({ elemento }) => elemento));
+				listaSueltos.hidden = filasSueltos.length === 0;
+
+				// Con varias carpetas arrancan cerradas: se ve el índice completo y las miniaturas se piden recién al abrir.
+				const abrirCarpetas = carpetas.length === 1;
+				const bloquesCarpetas: CarpetaMaterial[] = carpetas.map((grupo) => {
+					const bloque = clonar<HTMLDetailsElement>(plantilla('carpeta'));
+					const lista = bloque.querySelector<HTMLElement>('[data-lista]')!;
+					const cantidad = bloque.querySelector<HTMLElement>('[data-cantidad]')!;
+					bloque.querySelector('[data-nombre]')!.textContent = grupo.nombre;
+					cantidad.textContent = contarArchivos(grupo.items.length);
+					bloque.open = abrirCarpetas;
+					const filas = grupo.items.map((uno) => crearFilaMaterial(planes, codigo, uno, !abrirCarpetas));
+					lista.replaceChildren(...filas.map(({ elemento }) => elemento));
+					const cargarMiniaturas = () => {
+						for (const fila of lista.querySelectorAll<HTMLElement>('[data-miniatura-pendiente]')) {
+							mostrarMiniatura(fila, fila.dataset.miniaturaPendiente!);
+							delete fila.dataset.miniaturaPendiente;
+						}
+					};
+					bloque.addEventListener('toggle', () => {
+						if (bloque.open) cargarMiniaturas();
+					});
+					return { bloque, cantidad, abiertaPorDefecto: abrirCarpetas, filas, cargarMiniaturas };
+				});
+
+				contenedorCarpetas.replaceChildren(...bloquesCarpetas.map(({ bloque }) => bloque));
+				contenedorCarpetas.hidden = bloquesCarpetas.length === 0;
 				vacio.textContent = vacio.dataset.texto!;
 				vacio.hidden = propios.length > 0;
-				seccion.querySelector('[data-material]')!.replaceChildren(
-					...propios.map((uno) => {
-						const fila = clonar<HTMLElement>(plantilla('material'));
-						fila.querySelector('a')!.href = direccionArchivo(uno.id);
-						fila.querySelector('[data-titulo]')!.textContent = uno.titulo;
-						fila.querySelector('[data-detalle]')!.textContent = [
-							uno.anio,
-							describirArchivo(uno),
-							origenMaterial(planes, codigo, uno),
-						]
-							.filter(Boolean)
-							.join(' · ');
-						fila.querySelector('[data-visitas]')!.textContent = uno.visitas.toLocaleString('es-AR');
-						fila.querySelector('[data-unidad]')!.textContent = uno.visitas === 1 ? ' visita' : ' visitas';
-						if (uno.miniatura) mostrarMiniatura(fila, uno.miniatura);
-						if (uno.archivado) mostrarArchivado(fila, uno);
-						return fila;
-					}),
-				);
-			}
+
+				return {
+					vacio,
+					listaSueltos,
+					contenedorCarpetas,
+					totalOriginal: propios.length,
+					sueltos: filasSueltos,
+					carpetas: bloquesCarpetas,
+				};
+			});
+			buscador.hidden = material.length <= 6 && !hayCarpetas;
+			if (campoBusqueda.value.trim()) filtrarMaterial();
 		} catch {
 			for (const seccion of secciones)
 				seccion.querySelector('[data-vacio]')!.textContent = 'No pudimos cargar el material. Recargá la página para probar de nuevo.';

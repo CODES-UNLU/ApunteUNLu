@@ -8,7 +8,7 @@ Cómo entra un archivo al sitio, quién lo revisa y dónde se guarda. Se impleme
 2. **Duplicado exacto:** si el SHA-256 coincide con el de un archivo existente, se le avisa y no se guarda. También se compara con el archivo ya limpio, por si alguien vuelve a subir algo que descargó del sitio.
 3. **Limpieza:** el servidor arma un PDF nuevo sin datos ocultos. Si no puede, rechaza el archivo. **Nunca se guarda nada sin limpiar**, ni siquiera como pendiente.
 4. **Pendiente:** solo lo ve quien puede revisarlo.
-5. **Revisión** (`/revision`): la hacen los miembros de los centros a cargo de la carrera. Ven el título provisorio. Al aprobar lo confirman o lo cambian, y completan tipo y año; al rechazar escriben el motivo. La decisión le llega a quien lo subió en `/notificaciones`.
+5. **Revisión** (`/revision`): la hacen los miembros de los centros a cargo de la carrera. Ven el título provisorio. Al aprobar lo confirman o lo cambian, y completan tipo, año y, si hace falta agrupar capítulos o temas, una carpeta opcional; al rechazar escriben el motivo. La decisión le llega a quien lo subió en `/notificaciones`.
 6. **Publicación:** se ve en su materia y en las equivalentes, en los dos sentidos, sin copiar el archivo.
 7. **Control:** la presidencia y la vicepresidencia de los centros a cargo de la carrera, y el rol `administrador`, ven en `/registro` quién aprobó o rechazó cada archivo, con buscador y filtros. Solo el `administrador` puede revertir. El material vuelve a pendiente y, si estaba publicado, deja de verse en el momento.
 

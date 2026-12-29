@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Api.DTOs;
 
 /// <summary>Material publicado. No dice quién lo subió.</summary>
+/// <param name="Carpeta">Agrupación opcional dentro de su tipo, como «Cap 1» o «Resúmenes».</param>
 /// <param name="PlanNumero">Plan que eligió quien lo subió. Puede ser otro si el material viene de una equivalencia.</param>
 /// <param name="MateriaCodigo">Puede ser el de una materia equivalente a la que se consultó.</param>
 /// <param name="Archivado">Solo se puede abrir la primera página. El resto hay que pedirlo.</param>
@@ -10,10 +11,11 @@ namespace Api.DTOs;
 /// <param name="Visitas">Cuántas veces se abrió, hasta una por persona y por día.</param>
 /// <param name="Miniatura">Enlace que vence a la imagen de la primera página. Vacío si no tiene.</param>
 public record MaterialDto(
-    Guid Id, string Tipo, string Titulo, int? Anio, int Paginas, long Tamano, string PlanNumero, string MateriaCodigo,
-    bool Archivado, bool Pedido, int Visitas, string? Miniatura = null)
+    Guid Id, string Tipo, string Titulo, int? Anio, string? Carpeta, int Paginas, long Tamano, string PlanNumero,
+    string MateriaCodigo, bool Archivado, bool Pedido, int Visitas, string? Miniatura = null)
 {
     public const int LargoTitulo = 120;
+    public const int LargoCarpeta = 80;
     public const int LargoMotivo = 500;
 }
 
@@ -40,7 +42,7 @@ public record PedidoListoDto(Guid Id, string Titulo);
 public record MaterialEnRevisionDto(
     Guid Id, string CarreraId, string Carrera, string PlanNumero, string MateriaCodigo, string? Materia,
     int Paginas, long Tamano, DateTimeOffset SubidoEn, string Estado,
-    string? Tipo, string? Titulo, int? Anio, string? MotivoRechazo,
+    string? Tipo, string? Titulo, int? Anio, string? Carpeta, string? MotivoRechazo,
     DateTimeOffset? DecididoEn, string? DecididoPor, bool SePuedeRevertir, bool TieneArchivo,
     bool FaltaMiniatura);
 
@@ -77,8 +79,9 @@ public class FiltroRegistroDto
 /// <param name="Materia">Vacío si la materia ya no está en el plan.</param>
 /// <param name="DecididoPor">Vacío si se borró la cuenta.</param>
 public record RevisionRegistradaDto(
-    Guid Id, string Estado, string? Tipo, string? Titulo, int? Anio, string PlanNumero, string MateriaCodigo,
-    string? Materia, string? MotivoRechazo, DateTimeOffset DecididoEn, string? DecididoPor, bool TieneArchivo);
+    Guid Id, string Estado, string? Tipo, string? Titulo, int? Anio, string? Carpeta, string PlanNumero,
+    string MateriaCodigo, string? Materia, string? MotivoRechazo, DateTimeOffset DecididoEn, string? DecididoPor,
+    bool TieneArchivo);
 
 /// <param name="Total">Cuántas cumplen los filtros, contando las otras páginas.</param>
 public record RegistroDto(int Total, IReadOnlyList<RevisionRegistradaDto> Revisiones);
@@ -102,6 +105,7 @@ public class SubirMaterialDto
 public record AprobarMaterialDto(
     [Required, StringLength(20)] string Tipo,
     [Required, StringLength(MaterialDto.LargoTitulo)] string Titulo,
-    int? Anio);
+    int? Anio,
+    [StringLength(MaterialDto.LargoCarpeta)] string? Carpeta = null);
 
 public record RechazarMaterialDto([Required, StringLength(MaterialDto.LargoMotivo)] string Motivo);

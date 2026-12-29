@@ -1,4 +1,43 @@
 const numero = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
+const collator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+
+/** Orden alfabético natural en español: «Cap 2» va antes que «Cap 10». */
+export const compararNatural = (a: string, b: string) => collator.compare(a, b);
+
+export interface GrupoMaterial<T> {
+	nombre: string;
+	items: T[];
+}
+
+/**
+ * Separa el material de un tipo en archivos sueltos y carpetas ordenadas de forma natural.
+ * Los sueltos mantienen el orden que trajo la API; dentro de cada carpeta va lo más reciente primero
+ * y, a igual año, orden natural por título.
+ */
+export function agruparMaterial<T extends { titulo: string; anio: number | null; carpeta?: string | null }>(
+	material: T[],
+): { sueltos: T[]; carpetas: GrupoMaterial<T>[] } {
+	const sueltos: T[] = [];
+	const porClave = new Map<string, GrupoMaterial<T>>();
+
+	for (const uno of material) {
+		const nombre = uno.carpeta?.trim();
+		if (!nombre) {
+			sueltos.push(uno);
+			continue;
+		}
+		const clave = nombre.toLocaleLowerCase('es');
+		const grupo = porClave.get(clave);
+		if (grupo) grupo.items.push(uno);
+		else porClave.set(clave, { nombre, items: [uno] });
+	}
+
+	const carpetas = [...porClave.values()].sort((a, b) => compararNatural(a.nombre, b.nombre));
+	for (const carpeta of carpetas) {
+		carpeta.items.sort((a, b) => (b.anio ?? 0) - (a.anio ?? 0) || compararNatural(a.titulo, b.titulo));
+	}
+	return { sueltos, carpetas };
+}
 
 export const direccionArchivo = (id: string) => `/api/material/${id}/archivo`;
 

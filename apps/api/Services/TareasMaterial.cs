@@ -201,6 +201,7 @@ public class TareasMaterial(
                 .SetProperty(x => x.EnPendientes, false)
                 .SetProperty(x => x.EnPublicados, false)
                 .SetProperty(x => x.Titulo, (string?)null)
+                .SetProperty(x => x.Carpeta, (string?)null)
                 .SetProperty(x => x.HashOriginal, (string?)null)
                 .SetProperty(x => x.HashArchivo, (string?)null), cancellationToken);
     }

@@ -46,6 +46,9 @@ public class Material
     public string? Tipo { get; set; }
     public int? Anio { get; set; }
 
+    /// <summary>Agrupación opcional dentro de su tipo, como «Cap 1» o «Resúmenes».</summary>
+    public string? Carpeta { get; set; }
+
     // Dónde está el archivo. Los mantiene TareasMaterial.
     public bool EnPendientes { get; set; }
     public bool EnPublicados { get; set; }

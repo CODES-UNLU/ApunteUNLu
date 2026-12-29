@@ -247,6 +247,10 @@ namespace Api.Data.Migrations
                     b.Property<bool>("AvisoVisto")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Carpeta")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<string>("CarreraId")
                         .IsRequired()
                         .HasColumnType("character varying(64)");

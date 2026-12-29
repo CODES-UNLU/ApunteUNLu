@@ -66,6 +66,12 @@ const secundario =
 								<input type="text" name="titulo" required maxlength="120" autocomplete="off" class={campo} />
 								<span class={`mt-1 block ${nota}`}>Por ejemplo: «Resumen de la unidad 3». Sin nombres de personas.</span>
 							</label>
+							<label class="sm:col-span-2">
+								Carpeta (opcional)
+								<input type="text" name="carpeta" maxlength="80" autocomplete="off" class={campo} />
+								<datalist data-carpetas></datalist>
+								<span class={`mt-1 block ${nota}`}>Agrupa archivos del mismo tema o capítulo, como «Cap 1» o «Resúmenes». Si queda vacío, se ve suelto.</span>
+							</label>
 							<div class="sm:col-span-2">
 								<button class={boton}>Aprobar y publicar</button>
 								<p data-resultado role="status" class="mt-2 empty:hidden"></p>
@@ -126,7 +132,7 @@ const secundario =
 <script>
 	import type { MaterialEnRevision, PedidoArchivo } from '@apunteunlu/shared';
 	import { clonar, enviar, obtener } from '../scripts/api';
-	import { describirArchivo, direccionArchivo } from '../scripts/material';
+	import { compararNatural, describirArchivo, direccionArchivo } from '../scripts/material';
 	import { crearMiniatura, guardarMiniatura } from '../scripts/miniatura';
 	import { esAdministrador, obtenerUsuario, puedeRevisar } from '../scripts/sesion';
 
@@ -136,6 +142,35 @@ const secundario =
 	const listado = document.querySelector<HTMLElement>('#lista-revision')!;
 	const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-revision')!;
 	const fecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' });
+	const carpetasPorMateria = new Map<string, Promise<string[]>>();
+
+	/** Carpetas ya usadas en la materia (y sus equivalentes), cacheadas por sesión de revisión. */
+	function obtenerCarpetas(carreraId: string, codigo: string) {
+		const clave = `${carreraId}:${codigo}`;
+		let promesa = carpetasPorMateria.get(clave);
+		if (!promesa) {
+			promesa = obtener<string[]>(
+				`/api/material/carpetas?carreraId=${encodeURIComponent(carreraId)}&codigo=${encodeURIComponent(codigo)}`,
+			)
+				.then((nombres) => [...nombres].sort(compararNatural))
+				.catch(() => []);
+			carpetasPorMateria.set(clave, promesa);
+		}
+		return promesa;
+	}
+
+	function recordarCarpeta(carreraId: string, codigo: string, carpeta: string) {
+		const clave = `${carreraId}:${codigo}`;
+		const actual = obtenerCarpetas(carreraId, codigo);
+		carpetasPorMateria.set(
+			clave,
+			actual.then((nombres) =>
+				nombres.some((una) => una.toLocaleLowerCase('es') === carpeta.toLocaleLowerCase('es'))
+					? nombres
+					: [...nombres, carpeta].sort(compararNatural),
+			),
+		);
+	}
 
 	const mostrarCantidad = () => {
 		const cantidad = listado.children.length;
@@ -186,7 +221,7 @@ const secundario =
 			const cuando = `el ${fecha.format(new Date(material.decididoEn!))}${quien}`;
 			buscar('decision').textContent =
 				material.estado === 'aprobado'
-					? `Aprobado ${cuando} como «${material.titulo}»${material.anio ? ` (${material.anio})` : ''}.`
+					? `Aprobado ${cuando} como «${material.titulo}»${material.anio ? ` (${material.anio})` : ''}${material.carpeta ? ` en «${material.carpeta}»` : ''}.`
 					: `Rechazado ${cuando}. Motivo: ${material.motivoRechazo}`;
 		}
 
@@ -203,24 +238,37 @@ const secundario =
 
 		const aprobar = buscar<HTMLFormElement>('aprobar');
 		// El título provisorio de quien lo subió o, si es una decisión revertida, todo lo que se había completado.
-		const campos = aprobar.elements as typeof aprobar.elements & Record<'tipo' | 'titulo' | 'anio', HTMLInputElement>;
+		const campos = aprobar.elements as typeof aprobar.elements &
+			Record<'tipo' | 'titulo' | 'anio' | 'carpeta', HTMLInputElement>;
 		campos.tipo.value = material.tipo ?? '';
 		campos.titulo.value = material.titulo ?? '';
 		campos.anio.value = material.anio?.toString() ?? '';
 		campos.anio.max = String(new Date().getFullYear());
+		campos.carpeta.value = material.carpeta ?? '';
+		const listaCarpetas = aprobar.querySelector<HTMLDataListElement>('[data-carpetas]')!;
+		listaCarpetas.id = `carpetas-${material.id}`;
+		campos.carpeta.setAttribute('list', listaCarpetas.id);
 		// Se empieza a crear al abrir el formulario, para no hacer esperar después de aprobar.
 		let miniatura: Promise<Blob | null> | undefined;
-		aprobar.closest('details')!.addEventListener('toggle', () => {
+		const detalleAprobar = aprobar.closest('details')!;
+		detalleAprobar.addEventListener('toggle', () => {
+			if (!detalleAprobar.open) return;
 			if (material.tieneArchivo) miniatura ??= crearMiniatura(material.id);
+			void obtenerCarpetas(material.carreraId, material.materiaCodigo).then((nombres) =>
+				listaCarpetas.replaceChildren(...nombres.map((nombre) => new Option(nombre))),
+			);
 		});
 		aprobar.addEventListener('submit', async (evento) => {
 			evento.preventDefault();
+			const carpeta = campos.carpeta.value.trim() || null;
 			const cuerpo = {
 				tipo: campos.tipo.value,
 				titulo: campos.titulo.value,
 				anio: campos.anio.value ? Number(campos.anio.value) : null,
+				carpeta,
 			};
 			if (!(await decidir(aprobar, 'aprobar', cuerpo))) return;
+			if (carpeta) recordarCarpeta(material.carreraId, material.materiaCodigo, carpeta);
 			// Ya está publicado. Si esto falla, se puede crear después desde «Ya revisados».
 			aprobar.querySelector('[data-resultado]')!.textContent = 'Publicado. Guardando la vista previa…';
 			const imagen = await miniatura;

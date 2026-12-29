@@ -22,7 +22,7 @@ const secundario =
 				Carrera
 				<select name="carreraId" class={campo}></select>
 			</label>
-			<Buscador etiqueta="Buscar por título, materia, motivo o mail" class="sm:w-full sm:max-w-md" />
+			<Buscador etiqueta="Buscar por título, carpeta, materia, motivo o mail" class="sm:w-full sm:max-w-md" />
 			<details class="mt-2">
 				<summary class={resumen}>Filtros <span data-activos></span></summary>
 				<div class="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -186,7 +186,9 @@ const secundario =
 		escribir('materia', revision.materia ?? `Materia ${revision.materiaCodigo}`);
 		escribir(
 			'detalle',
-			[tipos.find(({ id }) => id === revision.tipo)?.titulo, revision.anio, `Plan ${revision.planNumero}`].filter(Boolean).join(' · '),
+			[tipos.find(({ id }) => id === revision.tipo)?.titulo, revision.carpeta, revision.anio, `Plan ${revision.planNumero}`]
+				.filter(Boolean)
+				.join(' · '),
 		);
 		escribir(
 			'decision',

@@ -214,6 +214,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(m => m.Estado).HasMaxLength(20);
             entity.Property(m => m.Tipo).HasMaxLength(20);
             entity.Property(m => m.Titulo).HasMaxLength(MaterialDto.LargoTitulo);
+            entity.Property(m => m.Carpeta).HasMaxLength(MaterialDto.LargoCarpeta);
             entity.Property(m => m.MotivoRechazo).HasMaxLength(MaterialDto.LargoMotivo);
             entity.Property(m => m.Version).IsRowVersion();
 
