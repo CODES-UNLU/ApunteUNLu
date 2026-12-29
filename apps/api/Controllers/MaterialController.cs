@@ -179,6 +179,7 @@ public class MaterialController(
             CarreraId = datos.CarreraId,
             PlanNumero = datos.PlanNumero,
             MateriaCodigo = datos.MateriaCodigo,
+            Titulo = string.IsNullOrWhiteSpace(datos.Titulo) ? null : datos.Titulo.Trim(),
             HashOriginal = hashOriginal,
             HashArchivo = CalcularHash([limpio.Contenido]),
             Paginas = limpio.Paginas,
@@ -584,7 +585,7 @@ public class MaterialController(
 
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
-        var disposicion = $"inline; filename=\"{(archivado ? "apuntes-primera-pagina" : "apuntes")}.pdf\"";
+        var disposicion = Almacenes.Disposicion(material.Titulo, archivado);
         if (await lugar.Almacen.CrearEnlaceAsync(lugar.Clave, disposicion, PlazoEnlace) is { } enlace)
             return Redirect(enlace);
 

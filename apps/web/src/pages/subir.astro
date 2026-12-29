@@ -10,7 +10,7 @@ import { boton, campo, lista, nota } from '../components/panel/estilos';
 const pasos = [
 	{
 		titulo: 'Subí el archivo',
-		descripcion: 'Elegí la carrera, el plan y la materia. Nada más: si es un apunte, un parcial o un final lo completa quien lo revisa.',
+		descripcion: 'Elegí la carrera, el plan y la materia, y revisá el título. Si es un apunte, un parcial o un final lo completa quien lo revisa.',
 	},
 	{
 		titulo: 'El centro de estudiantes lo revisa',
@@ -87,6 +87,13 @@ const antiguedad = [
 					/>
 					<span class={`mt-1 block ${nota}`}>
 						Hasta 25 MB o 40 fotos. Todo se publica como PDF: las fotos se unen en uno, y el Word (.docx), el PowerPoint (.pptx) y el LaTeX se convierten. Si tu LaTeX tiene carpetas, subí el .zip del proyecto.
+					</span>
+				</label>
+				<label class="sm:col-span-2">
+					Título (opcional)
+					<input type="text" name="titulo" maxlength="120" autocomplete="off" class={campo} />
+					<span class={`mt-1 block ${nota}`}>
+						Se completa con el nombre del archivo y lo ve quien lo revisa, que puede cambiarlo. Si tiene nombres de personas, borralos.
 					</span>
 				</label>
 				<div class="sm:col-span-2" id="conversion" hidden>
@@ -179,7 +186,7 @@ const antiguedad = [
 	import type { Conversion } from '../scripts/material';
 	import type { Aporte, CarreraListada } from '@apunteunlu/shared';
 	import { clonar, enviar, obtener } from '../scripts/api';
-	import { achicarFoto, convertirAPdf, esDeOffice, esDeOfficeViejo, esLatex } from '../scripts/material';
+	import { achicarFoto, convertirAPdf, esDeOffice, esDeOfficeViejo, esLatex, sugerirTitulo } from '../scripts/material';
 	import { nombreMateria, obtenerPlanes } from '../scripts/planes';
 	import { obtenerUsuario } from '../scripts/sesion';
 
@@ -189,6 +196,8 @@ const antiguedad = [
 	const elegir = (nombre: string) => formulario.querySelector<HTMLSelectElement>(`select[name="${nombre}"]`)!;
 	const [carrera, plan, materia] = [elegir('carreraId'), elegir('planNumero'), elegir('materiaCodigo')];
 	const archivos = formulario.querySelector<HTMLInputElement>('input[type="file"]')!;
+	const titulo = formulario.querySelector<HTMLInputElement>('[name="titulo"]')!;
+	let sugerido = '';
 	const orden = document.querySelector<HTMLElement>('#orden-fotos')!;
 	const conversion = document.querySelector<HTMLElement>('#conversion')!;
 	const avance = conversion.querySelector('p')!;
@@ -276,6 +285,9 @@ const antiguedad = [
 		const elegidos = [...archivos.files!];
 		resultado.textContent = '';
 		void prepararConversion(elegidos);
+		// Si ya escribió un título propio, no se pisa.
+		if (titulo.value === sugerido) titulo.value = sugerirTitulo(elegidos);
+		sugerido = sugerirTitulo(elegidos);
 		orden.hidden = elegidos.length < 2 || !conversion.hidden;
 		orden.querySelector('ol')!.replaceChildren(
 			...elegidos.map(({ name }) => Object.assign(document.createElement('li'), { textContent: name })),
@@ -305,12 +317,12 @@ const antiguedad = [
 		resultado.textContent = 'Subiendo… No cierres esta página.';
 		try {
 			const datos = new FormData();
-			for (const campo of [carrera, plan, materia]) datos.append(campo.name, campo.value);
+			for (const campo of [carrera, plan, materia, titulo]) datos.append(campo.name, campo.value);
 			let total = 0;
 			for (const archivo of convertido ? [convertido] : archivos.files!) {
 				const listo = archivo instanceof File && archivo.type.startsWith('image/') ? await achicarFoto(archivo) : archivo;
 				total += listo.size;
-				// Sin el nombre original, que puede tener datos personales.
+				// Sin el nombre original, que puede tener datos personales: solo va el título, que se puede corregir.
 				datos.append('archivos', listo, 'archivo');
 			}
 			if (total > MAXIMO) {
@@ -320,7 +332,7 @@ const antiguedad = [
 			const { error } = await enviar('POST', '/api/material', datos);
 			resultado.textContent = error ?? 'Listo. Te avisamos en tus notificaciones cuando el centro lo revise.';
 			if (error) return;
-			archivos.value = '';
+			archivos.value = titulo.value = sugerido = '';
 			void prepararConversion([]);
 			orden.hidden = true;
 			await listarAportes().catch(() => {});

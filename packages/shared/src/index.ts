@@ -207,6 +207,7 @@ export interface MaterialEnRevision {
   subidoEn: string;
   estado: EstadoMaterial;
   tipo: TipoMaterial | null;
+  /** Si está pendiente, el provisorio que puso quien lo subió. */
   titulo: string | null;
   anio: number | null;
   motivoRechazo: string | null;

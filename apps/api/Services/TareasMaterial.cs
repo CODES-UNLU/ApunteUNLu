@@ -185,7 +185,10 @@ public class TareasMaterial(
             await Quitar(dbContext, material, almacenes.Publicados!, almacenes.Pendientes!, cancellationToken);
     }
 
-    /// <summary>Queda el registro, para que quien lo subió vea el motivo, pero no el archivo.</summary>
+    /// <summary>
+    /// Queda el registro, para que quien lo subió vea el motivo, pero no el archivo ni su título, que puede tener datos
+    /// personales.
+    /// </summary>
     private async Task BorrarRechazado(AppDbContext dbContext, Material material, CancellationToken cancellationToken)
     {
         foreach (var almacen in new[] { almacenes.Pendientes, almacenes.Publicados })
@@ -197,6 +200,7 @@ public class TareasMaterial(
             .ExecuteUpdateAsync(m => m
                 .SetProperty(x => x.EnPendientes, false)
                 .SetProperty(x => x.EnPublicados, false)
+                .SetProperty(x => x.Titulo, (string?)null)
                 .SetProperty(x => x.HashOriginal, (string?)null)
                 .SetProperty(x => x.HashArchivo, (string?)null), cancellationToken);
     }

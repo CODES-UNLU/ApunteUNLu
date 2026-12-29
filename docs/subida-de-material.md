@@ -4,11 +4,11 @@ Cómo entra un archivo al sitio, quién lo revisa y dónde se guarda. Se impleme
 
 ## Circuito
 
-1. **Subida** (`/subir`): el estudiante elige carrera, plan y materia, y sube un PDF, un Word, un PowerPoint, un LaTeX o las fotos de las hojas. Todo termina en un PDF. No decide nada más.
+1. **Subida** (`/subir`): el estudiante elige carrera, plan y materia, y sube un PDF, un Word, un PowerPoint, un LaTeX o las fotos de las hojas. Todo termina en un PDF. El título se completa solo con el nombre del archivo y lo puede cambiar; con fotos queda vacío. No decide nada más.
 2. **Duplicado exacto:** si el SHA-256 coincide con el de un archivo existente, se le avisa y no se guarda. También se compara con el archivo ya limpio, por si alguien vuelve a subir algo que descargó del sitio.
 3. **Limpieza:** el servidor arma un PDF nuevo sin datos ocultos. Si no puede, rechaza el archivo. **Nunca se guarda nada sin limpiar**, ni siquiera como pendiente.
 4. **Pendiente:** solo lo ve quien puede revisarlo.
-5. **Revisión** (`/revision`): la hacen los miembros de los centros a cargo de la carrera. Al aprobar completan tipo, título y año; al rechazar escriben el motivo. La decisión le llega a quien lo subió en `/notificaciones`.
+5. **Revisión** (`/revision`): la hacen los miembros de los centros a cargo de la carrera. Ven el título provisorio. Al aprobar lo confirman o lo cambian, y completan tipo y año; al rechazar escriben el motivo. La decisión le llega a quien lo subió en `/notificaciones`.
 6. **Publicación:** se ve en su materia y en las equivalentes, en los dos sentidos, sin copiar el archivo.
 7. **Control:** la presidencia y la vicepresidencia de los centros a cargo de la carrera, y el rol `administrador`, ven en `/registro` quién aprobó o rechazó cada archivo, con buscador y filtros. Solo el `administrador` puede revertir. El material vuelve a pendiente y, si estaba publicado, deja de verse en el momento.
 
@@ -25,7 +25,7 @@ Quien revisa y quien lee no ven quién subió el material.
 - Los tres son privados. La API controla la sesión y el permiso, y lleva a un **enlace directo a R2 o a Azure Blob Storage que vence a los 5 minutos**. Así, leer y revisar no gasta la salida de datos de la API. Hasta que vence, quien tenga el enlace puede abrir ese archivo sin sesión.
 - Para crear los enlaces, la cadena de conexión de Azure tiene que incluir la clave de la cuenta (`AccountKey`).
 - Decidir solo cambia la base. `TareasMaterial` mueve los archivos en segundo plano, enseguida y cada 10 minutos, y reintenta lo que falla.
-- Antes de borrar una copia comprueba que exista otra del mismo tamaño. La excepción es lo rechazado que cumplió 30 días: se borra y queda solo el registro con el motivo.
+- Antes de borrar una copia comprueba que exista otra del mismo tamaño. La excepción es lo rechazado que cumplió 30 días: se borra, también su título, y queda solo el registro con el motivo.
 - Cada archivo aprobado está **en un solo lugar: no hay respaldo**. Si R2 o Garage pierden datos, esos archivos se pierden.
 
 ### Miniaturas
@@ -138,6 +138,11 @@ El sitio promete borrarlos, así que esto no se puede debilitar. Se hace en `Lim
 Lo que está **escrito en la página** no es un dato oculto y no se borra: un nombre en la carátula, un encabezado o el `\author` de LaTeX. Eso lo tiene que ver quien revisa.
 
 Lo prueban `bun run test` y `bun run test:api`, que también corren en cada pull request. Si se agrega un formato o se actualiza un conversor, probar con archivos que tengan autor, comentarios, fotos con ubicación y rutas locales.
+
+## Nombre del archivo
+
+- El nombre original **no se manda a la API**: puede tener datos personales. Solo va el título, que quien sube ve y puede corregir antes.
+- Se guarda con un identificador. Al descargarlo se llama como su título (`Almacenes.Disposicion`), o `apuntes.pdf` si no tiene.
 
 ## Límites
 

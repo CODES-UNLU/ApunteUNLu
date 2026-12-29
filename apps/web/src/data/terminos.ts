@@ -2,8 +2,8 @@
  * Versión de los términos. Si cambia el texto de TextoTerminos.astro, actualizar las dos constantes. Queda guardado en
  * el navegador qué versión se aceptó, pero no se vuelve a pedir: con aceptarlos una vez alcanza.
  */
-export const VERSION_TERMINOS = '2026-12-28.1';
-export const FECHA_TERMINOS = '28 de diciembre de 2026';
+export const VERSION_TERMINOS = '2026-12-29.1';
+export const FECHA_TERMINOS = '29 de diciembre de 2026';
 
 /** Mail del CODES para consultas y pedidos de quitar material. */
 export const MAIL_CONTACTO = 'contacto@codesunlu.com.ar';

@@ -35,7 +35,7 @@ const secundario =
 	<template id="plantilla-revision">
 		<li>
 			<Tarjeta>
-				<h2 data-materia class="text-lg font-bold break-words"></h2>
+				<h2 data-titulo class="text-lg font-bold break-words"></h2>
 				<p data-detalle class={nota}></p>
 				<p data-decision class="mt-3 max-w-prose leading-relaxed break-words whitespace-pre-line empty:hidden"></p>
 				<a
@@ -166,13 +166,17 @@ const secundario =
 			mostrarCantidad();
 		};
 
-		buscar('materia').textContent = material.materia ?? `Materia ${material.materiaCodigo}`;
+		const materia = material.materia ?? `Materia ${material.materiaCodigo}`;
+		buscar('titulo').textContent = material.titulo ?? materia;
 		buscar('detalle').textContent = [
+			material.titulo && materia,
 			material.carrera,
 			`Plan ${material.planNumero}`,
 			describirArchivo(material),
 			`Subido el ${fecha.format(new Date(material.subidoEn))}`,
-		].join(' · ');
+		]
+			.filter(Boolean)
+			.join(' · ');
 		buscar<HTMLAnchorElement>('abrir').href = direccionArchivo(material.id);
 		buscar('abrir').hidden = !material.tieneArchivo;
 		buscar('decidir').hidden = !pendiente;
@@ -198,7 +202,7 @@ const secundario =
 		}
 
 		const aprobar = buscar<HTMLFormElement>('aprobar');
-		// Si es una decisión revertida, conserva lo que se había completado.
+		// El título provisorio de quien lo subió o, si es una decisión revertida, todo lo que se había completado.
 		const campos = aprobar.elements as typeof aprobar.elements & Record<'tipo' | 'titulo' | 'anio', HTMLInputElement>;
 		campos.tipo.value = material.tipo ?? '';
 		campos.titulo.value = material.titulo ?? '';

@@ -39,9 +39,11 @@ public class Material
     /// <summary>Quien lo subió ya vio la decisión en sus notificaciones.</summary>
     public bool AvisoVisto { get; set; } = true;
 
-    // Los completa quien lo aprueba.
-    public string? Tipo { get; set; }
+    /// <summary>Hasta que se aprueba es provisorio: lo pone quien sube el archivo y puede faltar.</summary>
     public string? Titulo { get; set; }
+
+    // Los completa quien lo aprueba, que también confirma el título.
+    public string? Tipo { get; set; }
     public int? Anio { get; set; }
 
     // Dónde está el archivo. Los mantiene TareasMaterial.

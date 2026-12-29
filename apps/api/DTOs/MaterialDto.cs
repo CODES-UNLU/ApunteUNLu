@@ -32,6 +32,7 @@ public record PedidoArchivoDto(
 public record PedidoListoDto(Guid Id, string Titulo);
 
 /// <summary>Lo que ve quien revisa. No dice quién lo subió.</summary>
+/// <param name="Titulo">Si está pendiente, el provisorio que puso quien lo subió. Puede faltar.</param>
 /// <param name="DecididoPor">Solo lo recibe la administración general.</param>
 /// <param name="SePuedeRevertir">Un rechazo deja de poder revertirse cuando se borra el archivo.</param>
 /// <param name="FaltaMiniatura">Está publicado sin miniatura y se la puede crear.</param>
@@ -91,6 +92,9 @@ public class SubirMaterialDto
     [Required, StringLength(64)] public string CarreraId { get; set; } = string.Empty;
     [Required, StringLength(20)] public string PlanNumero { get; set; } = string.Empty;
     [Required, StringLength(20)] public string MateriaCodigo { get; set; } = string.Empty;
+
+    /// <summary>Provisorio: lo confirma o lo cambia quien aprueba. El sitio sugiere el nombre del archivo.</summary>
+    [StringLength(MaterialDto.LargoTitulo)] public string? Titulo { get; set; }
     [Required] public List<IFormFile> Archivos { get; set; } = [];
 }
 

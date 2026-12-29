@@ -117,7 +117,7 @@ const foco =
 			aprobado ? `Se publicó lo que subiste de ${materia}` : `No se aceptó lo que subiste de ${materia}`,
 			aprobado
 				? `Ya se puede ver como «${aporte.titulo}». ¡Gracias por compartirlo!`
-				: `Motivo: ${aporte.motivoRechazo}`,
+				: `${aporte.titulo ? `Era «${aporte.titulo}». ` : ''}Motivo: ${aporte.motivoRechazo}`,
 		);
 		tarjeta.querySelector('[data-fecha]')!.textContent = fecha.format(new Date(aporte.decididoEn!));
 		return tarjeta;

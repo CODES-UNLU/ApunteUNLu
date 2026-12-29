@@ -1,3 +1,5 @@
+using Microsoft.Net.Http.Headers;
+
 namespace Api.Services.Almacenamiento;
 
 /// <summary>Un lugar donde guardar archivos. Todos son privados: la API controla el permiso y entrega un enlace que vence.</summary>
@@ -38,6 +40,20 @@ public record Almacenes(IAlmacen? Pendientes, IAlmacen? Publicados)
     /// <summary>Todo es PDF, salvo las miniaturas.</summary>
     public static string TipoDeContenido(string clave) =>
         clave.EndsWith(".jpg", StringComparison.Ordinal) ? "image/jpeg" : "application/pdf";
+
+    /// <summary>Encabezado para ver el PDF en el navegador y que, al descargarlo, se llame como el material.</summary>
+    public static string Disposicion(string? titulo, bool primeraPagina)
+    {
+        // Lo que no aceptan los nombres de archivo de Windows, que es el más estricto.
+        var nombre = string.Concat((titulo ?? "").Select(letra =>
+            char.IsControl(letra) || "<>:\"/\\|?*".Contains(letra) ? ' ' : letra));
+        nombre = string.Join(' ', nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim('.', ' ');
+        if (nombre.Length == 0)
+            nombre = "apuntes";
+        var disposicion = new ContentDispositionHeaderValue("inline");
+        disposicion.SetHttpFileName($"{nombre}{(primeraPagina ? " (primera página)" : "")}.pdf");
+        return disposicion.ToString();
+    }
 
     /// <summary>Sin los dos no se puede subir material.</summary>
     public bool Listos => Pendientes is not null && Publicados is not null;

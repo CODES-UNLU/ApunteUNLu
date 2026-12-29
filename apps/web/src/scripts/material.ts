@@ -6,6 +6,22 @@ export const direccionArchivo = (id: string) => `/api/material/${id}/archivo`;
 export const describirArchivo = ({ paginas, tamano }: { paginas: number; tamano: number }) =>
 	`${paginas} ${paginas === 1 ? 'página' : 'páginas'} · ${tamano < 1e6 ? `${Math.ceil(tamano / 1e3)} KB` : `${numero.format(tamano / 1e6)} MB`}`;
 
+/** Igual que `MaterialDto.LargoTitulo` en la API. */
+const LARGO_TITULO = 120;
+
+/** Título para sugerir según los archivos elegidos. Vacío si son fotos: la cámara les pone nombres que no dicen nada. */
+export function sugerirTitulo(archivos: File[]) {
+	const archivo = archivos.find(esLatex) ?? archivos[0];
+	if (!archivo || archivo.type.startsWith('image/')) return '';
+	return archivo.name
+		.normalize('NFC')
+		.replace(/\.[^.]+$/, '')
+		.replace(/[_\s]+/g, ' ')
+		.trim()
+		.slice(0, LARGO_TITULO)
+		.trim();
+}
+
 const LADO_MAXIMO = 2200;
 
 /**
