@@ -1,5 +1,6 @@
 ---
 import ClipboardCheck from '@lucide/astro/icons/clipboard-check';
+import ClipboardList from '@lucide/astro/icons/clipboard-list';
 import GraduationCap from '@lucide/astro/icons/graduation-cap';
 import House from '@lucide/astro/icons/house';
 import LogOut from '@lucide/astro/icons/log-out';
@@ -23,6 +24,7 @@ const enlaces = [
 const accesos = [
 	{ id: 'panel', texto: 'Panel de administración', href: '/panel', icono: Settings },
 	{ id: 'revision', texto: 'Revisar material', href: '/revision', icono: ClipboardCheck },
+	{ id: 'registro', texto: 'Registro de revisiones', href: '/registro', icono: ClipboardList },
 	{ id: 'miembros', texto: 'Miembros de mi centro', href: '/miembros', icono: UsersRound },
 ] as const;
 
@@ -149,6 +151,7 @@ const esActual = (href: string) => (href === '/' ? ruta === '/' : ruta === href 
 			mostrar('salir', !!usuario);
 			mostrar('panel', esAdministrador(usuario));
 			mostrar('revision', puedeRevisar(usuario));
+			mostrar('registro', esAdministrador(usuario) || centrosQueConduce(usuario).length > 0);
 			// Los administradores entran desde el panel.
 			mostrar('miembros', !esAdministrador(usuario) && centrosQueConduce(usuario).length > 0);
 		})

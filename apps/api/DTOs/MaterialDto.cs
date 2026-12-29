@@ -42,6 +42,50 @@ public record MaterialEnRevisionDto(
     DateTimeOffset? DecididoEn, string? DecididoPor, bool SePuedeRevertir, bool TieneArchivo,
     bool FaltaMiniatura);
 
+/// <summary>Filtros del registro de revisiones. Los que faltan no filtran.</summary>
+public class FiltroRegistroDto
+{
+    /// <summary>Para <see cref="AnioCursada"/> y <see cref="Cuatrimestre"/>: las materias que no tienen uno fijo.</summary>
+    public const int SinFijo = 0;
+
+    [Required, StringLength(64)] public string CarreraId { get; set; } = string.Empty;
+
+    /// <summary>Busca en el título, la materia, el motivo del rechazo y el mail de quien revisó.</summary>
+    [StringLength(100)] public string? Texto { get; set; }
+    [StringLength(20)] public string? Estado { get; set; }
+    [StringLength(20)] public string? Tipo { get; set; }
+
+    /// <summary>El que eligió quien subió el material.</summary>
+    [StringLength(20)] public string? Plan { get; set; }
+    [StringLength(20)] public string? Materia { get; set; }
+    public int? AnioCursada { get; set; }
+
+    /// <summary>Contado desde el inicio de la carrera.</summary>
+    public int? Cuatrimestre { get; set; }
+    public Guid? RevisorId { get; set; }
+
+    /// <summary>Días de la decisión, en hora argentina. Los dos se incluyen.</summary>
+    public DateOnly? Desde { get; set; }
+    public DateOnly? Hasta { get; set; }
+
+    [Range(0, 10_000)] public int Pagina { get; set; }
+}
+
+/// <summary>Quién decidió sobre un material. No dice quién lo subió.</summary>
+/// <param name="Materia">Vacío si la materia ya no está en el plan.</param>
+/// <param name="DecididoPor">Vacío si se borró la cuenta.</param>
+public record RevisionRegistradaDto(
+    Guid Id, string Estado, string? Tipo, string? Titulo, int? Anio, string PlanNumero, string MateriaCodigo,
+    string? Materia, string? MotivoRechazo, DateTimeOffset DecididoEn, string? DecididoPor, bool TieneArchivo);
+
+/// <param name="Total">Cuántas cumplen los filtros, contando las otras páginas.</param>
+public record RegistroDto(int Total, IReadOnlyList<RevisionRegistradaDto> Revisiones);
+
+/// <summary>Carrera cuyo registro puede ver el usuario, con quienes revisaron algo en ella.</summary>
+public record CarreraConRegistroDto(string Id, string Nombre, IReadOnlyList<RevisorDto> Revisores);
+
+public record RevisorDto(Guid Id, string Email);
+
 public class SubirMaterialDto
 {
     [Required, StringLength(64)] public string CarreraId { get; set; } = string.Empty;

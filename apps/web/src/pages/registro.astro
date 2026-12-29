@@ -1,0 +1,282 @@
+---
+// Quién aprobó o rechazó cada material. Lo ven la presidencia y la vicepresidencia de los centros a cargo de la carrera
+// y los administradores generales. La API controla el permiso en cada pedido, y nunca dice quién subió el material.
+import Layout from '../layouts/Layout.astro';
+import Buscador from '../components/Buscador.astro';
+import Tarjeta from '../components/Tarjeta.astro';
+import TituloPagina from '../components/TituloPagina.astro';
+import { campo, lista, nota, resumen } from '../components/panel/estilos';
+import { tipos } from '../data/tipos';
+
+const secundario =
+	'min-h-11 w-full cursor-pointer rounded-md border border-neutral-300 px-5 font-medium transition hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-wait disabled:opacity-60 sm:w-auto dark:border-neutral-600 dark:hover:bg-neutral-800 dark:focus-visible:outline-brand-300 [&[hidden]]:hidden';
+---
+
+<Layout title="Registro de revisiones · Apuntes" ubicacion="Registro de revisiones">
+	<Tarjeta>
+		<TituloPagina>Registro de revisiones</TituloPagina>
+		<p class="mt-4 max-w-prose leading-relaxed">Quién aprobó o rechazó cada archivo. No se muestra quién lo subió.</p>
+
+		<form id="filtros-registro" role="search" hidden class="mt-4">
+			<label data-carrera class="mb-4 block max-w-md [&[hidden]]:hidden">
+				Carrera
+				<select name="carreraId" class={campo}></select>
+			</label>
+			<Buscador etiqueta="Buscar por título, materia, motivo o mail" class="sm:w-full sm:max-w-md" />
+			<details class="mt-2">
+				<summary class={resumen}>Filtros <span data-activos></span></summary>
+				<div class="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+					<label>
+						Decisión
+						<select name="estado" class={campo}>
+							<option value="">Todas</option>
+							<option value="aprobado" selected>Aprobados</option>
+							<option value="rechazado">Rechazados</option>
+						</select>
+					</label>
+					<label>
+						Quién revisó
+						<select name="revisorId" class={campo}></select>
+					</label>
+					<label>
+						Tipo
+						<select name="tipo" class={campo}>
+							<option value="">Todos</option>
+							{tipos.map(({ id, titulo }) => <option value={id}>{titulo}</option>)}
+						</select>
+					</label>
+					<label>
+						Plan
+						<select name="plan" class={campo}></select>
+					</label>
+					<label>
+						Año de la carrera
+						<select name="anioCursada" class={campo}></select>
+					</label>
+					<label>
+						Cuatrimestre
+						<select name="cuatrimestre" class={campo}></select>
+					</label>
+					<label class="sm:col-span-2 lg:col-span-1">
+						Materia
+						<select name="materia" class={campo}></select>
+					</label>
+					<label>
+						Revisado desde
+						<input type="date" name="desde" class={campo} />
+					</label>
+					<label>
+						Revisado hasta
+						<input type="date" name="hasta" class={campo} />
+					</label>
+				</div>
+				<button id="limpiar-filtros" type="button" class={`mt-4 ${secundario}`}>Limpiar los filtros</button>
+			</details>
+		</form>
+
+		<p id="estado-registro" role="status" class="mt-4 max-w-prose leading-relaxed">Cargando…</p>
+		<ul id="lista-registro" class={`${lista} empty:hidden`}></ul>
+		<button id="ver-mas" type="button" hidden class={`mt-4 ${secundario}`}>Ver más</button>
+	</Tarjeta>
+
+	<template id="plantilla-registro">
+		<li class="py-4">
+			<h2 data-titulo class="font-bold break-words"></h2>
+			<p data-materia class="break-words"></p>
+			<p data-detalle class={nota}></p>
+			<p data-decision class="mt-2 leading-relaxed wrap-anywhere"></p>
+			<p data-motivo class="max-w-prose leading-relaxed break-words whitespace-pre-line empty:hidden"></p>
+			<a
+				target="_blank"
+				rel="noopener"
+				class="inline-flex min-h-11 items-center font-medium text-brand-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-brand-300 dark:focus-visible:outline-brand-300 [&[hidden]]:hidden"
+			>
+				Abrir el archivo
+			</a>
+		</li>
+	</template>
+</Layout>
+
+<script>
+	import type { CarreraConRegistro, MateriaDePlan, Plan, Registro, RevisionRegistrada } from '@apunteunlu/shared';
+	import { tipos } from '../data/tipos';
+	import { clonar, obtener } from '../scripts/api';
+	import { direccionArchivo } from '../scripts/material';
+	import { nombreMateria, nombrePlan, obtenerPlanes } from '../scripts/planes';
+	import { centrosQueConduce, esAdministrador, obtenerUsuario } from '../scripts/sesion';
+
+	const formulario = document.querySelector<HTMLFormElement>('#filtros-registro')!;
+	const estado = document.querySelector<HTMLElement>('#estado-registro')!;
+	const listado = document.querySelector<HTMLElement>('#lista-registro')!;
+	const verMas = document.querySelector<HTMLButtonElement>('#ver-mas')!;
+	const activos = formulario.querySelector<HTMLElement>('[data-activos]')!;
+	const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-registro')!;
+	const selector = (nombre: string) => formulario.querySelector<HTMLSelectElement>(`select[name="${nombre}"]`)!;
+	const carrera = selector('carreraId');
+	const plan = selector('plan');
+	const anio = selector('anioCursada');
+	const cuatrimestre = selector('cuatrimestre');
+	const materia = selector('materia');
+	const fecha = new Intl.DateTimeFormat('es-AR', {
+		dateStyle: 'long',
+		timeStyle: 'short',
+		timeZone: 'America/Argentina/Buenos_Aires',
+	});
+	/** Así se pide a la API lo que no tiene año o cuatrimestre fijo. */
+	const SIN_FIJO = '0';
+	let carreras: CarreraConRegistro[] = [];
+	let planes: Plan[] = [];
+	let pagina = 0;
+	/** Descarta las respuestas que llegan después de haber cambiado los filtros. */
+	let pedido = 0;
+
+	/** Conserva lo elegido si sigue estando. */
+	function completar(filtro: HTMLSelectElement, todos: string, opciones: [texto: string, valor: string][]) {
+		const elegido = filtro.value;
+		filtro.replaceChildren(new Option(todos, ''), ...opciones.map(([texto, valor]) => new Option(texto, valor)));
+		filtro.value = opciones.some(([, valor]) => valor === elegido) ? elegido : '';
+	}
+
+	function completarNumeros(filtro: HTMLSelectElement, numeros: (number | null)[]) {
+		const opciones = [...new Set(numeros)].sort((a, b) => (a ?? 99) - (b ?? 99));
+		completar(filtro, 'Todos', opciones.map((uno) => (uno === null ? ['Sin fijo', SIN_FIJO] : [`${uno}.º`, String(uno)])));
+	}
+
+	const cumple = (filtro: HTMLSelectElement, numero: number | null) =>
+		!filtro.value || String(numero ?? SIN_FIJO) === filtro.value;
+
+	/** Cada filtro ofrece solo lo que queda con los anteriores: plan, año, cuatrimestre y materia. */
+	function completarMaterias() {
+		const delPlan = planes.filter((uno) => !plan.value || uno.plan === plan.value).flatMap(({ materias }) => materias);
+		completarNumeros(anio, delPlan.map((una) => una.anio));
+		const delAnio = delPlan.filter((una) => cumple(anio, una.anio));
+		completarNumeros(cuatrimestre, delAnio.map((una) => una.cuatrimestre));
+		// La que está en dos planes con el mismo código aparece una sola vez.
+		const porCodigo = new Map<string, MateriaDePlan>();
+		for (const una of delAnio)
+			if (cumple(cuatrimestre, una.cuatrimestre) && !porCodigo.has(una.codigo)) porCodigo.set(una.codigo, una);
+		completar(
+			materia,
+			'Todas',
+			[...porCodigo.values()]
+				.map((una): [string, string] => [nombreMateria(una), una.codigo])
+				.sort(([a], [b]) => a.localeCompare(b, 'es')),
+		);
+	}
+
+	async function elegirCarrera() {
+		const elegida = carrera.value;
+		const { revisores } = carreras.find(({ id }) => id === elegida)!;
+		completar(selector('revisorId'), 'Todos', revisores.map(({ id, email }) => [email, id]));
+		// Sin los planes no se puede filtrar por materia, pero el registro se ve igual.
+		const cargados = await obtenerPlanes(elegida).catch(() => []);
+		if (elegida !== carrera.value) return;
+		planes = cargados;
+		completar(plan, 'Todos', planes.map((uno) => [nombrePlan(uno), uno.plan]));
+		completarMaterias();
+		await buscar();
+	}
+
+	function crear(revision: RevisionRegistrada) {
+		const fila = clonar<HTMLElement>(plantilla);
+		const escribir = (lugar: string, texto: string) => (fila.querySelector(`[data-${lugar}]`)!.textContent = texto);
+		const aprobado = revision.estado === 'aprobado';
+		// Lo rechazado conserva el título solo si antes se había aprobado.
+		escribir('titulo', revision.titulo ?? 'Archivo sin título');
+		escribir('materia', revision.materia ?? `Materia ${revision.materiaCodigo}`);
+		escribir(
+			'detalle',
+			[tipos.find(({ id }) => id === revision.tipo)?.titulo, revision.anio, `Plan ${revision.planNumero}`].filter(Boolean).join(' · '),
+		);
+		escribir(
+			'decision',
+			`${aprobado ? 'Aprobado' : 'Rechazado'} por ${revision.decididoPor ?? 'una cuenta que se borró'} el ${fecha.format(new Date(revision.decididoEn))}`,
+		);
+		escribir('motivo', aprobado ? '' : `Motivo: ${revision.motivoRechazo}`);
+		const enlace = fila.querySelector('a')!;
+		enlace.hidden = !revision.tieneArchivo;
+		enlace.href = direccionArchivo(revision.id);
+		return fila;
+	}
+
+	function contarActivos() {
+		const campos = formulario.querySelectorAll<HTMLInputElement | HTMLSelectElement>('details select, details input');
+		const cantidad = [...campos].filter(({ value }) => value).length;
+		activos.textContent = cantidad > 0 ? `(${cantidad})` : '';
+	}
+
+	async function buscar(siguiente = false) {
+		const este = ++pedido;
+		const proxima = siguiente ? pagina + 1 : 0;
+		contarActivos();
+		const parametros = new URLSearchParams({ pagina: String(proxima) });
+		for (const [nombre, valor] of new FormData(formulario)) if (valor) parametros.set(nombre, String(valor));
+		verMas.disabled = true;
+		try {
+			const { total, revisiones } = await obtener<Registro>(`/api/material/registro?${parametros}`);
+			if (este !== pedido) return;
+			pagina = proxima;
+			const filas = revisiones.map(crear);
+			if (siguiente) listado.append(...filas);
+			else listado.replaceChildren(...filas);
+			verMas.hidden = filas.length === 0 || listado.children.length >= total;
+			estado.textContent =
+				total === 0
+					? 'No encontramos revisiones con esos filtros.'
+					: `${total} ${total === 1 ? 'archivo' : 'archivos'}, primero lo último que se revisó.`;
+			// El foco pasa a lo nuevo: el botón queda más abajo o se oculta.
+			if (siguiente) filas[0]?.querySelector('a')?.focus();
+		} catch {
+			if (este !== pedido) return;
+			if (!siguiente) {
+				listado.replaceChildren();
+				verMas.hidden = true;
+			}
+			estado.textContent = 'No pudimos cargar el registro. Probá de nuevo en un rato.';
+		} finally {
+			if (este === pedido) verMas.disabled = false;
+		}
+	}
+
+	let espera: ReturnType<typeof setTimeout>;
+	formulario.querySelector('[name="texto"]')!.addEventListener('input', () => {
+		clearTimeout(espera);
+		espera = setTimeout(() => void buscar(), 350);
+	});
+	formulario.querySelector('details')!.addEventListener('change', (evento) => {
+		if ([plan, anio, cuatrimestre].includes(evento.target as HTMLSelectElement)) completarMaterias();
+		void buscar();
+	});
+	carrera.addEventListener('change', elegirCarrera);
+	formulario.addEventListener('submit', (evento) => {
+		evento.preventDefault();
+		clearTimeout(espera);
+		void buscar();
+	});
+	document.querySelector('#limpiar-filtros')!.addEventListener('click', () => {
+		for (const uno of formulario.querySelectorAll<HTMLInputElement | HTMLSelectElement>('details select, details input')) uno.value = '';
+		completarMaterias();
+		void buscar();
+	});
+	verMas.addEventListener('click', () => void buscar(true));
+
+	try {
+		const usuario = await obtenerUsuario();
+		if (!esAdministrador(usuario) && centrosQueConduce(usuario).length === 0) {
+			estado.textContent = 'Solo la presidencia y la vicepresidencia de un centro pueden ver quién revisó el material.';
+		} else {
+			carreras = await obtener<CarreraConRegistro[]>('/api/material/registro/carreras');
+			if (carreras.length === 0) estado.textContent = 'Tu centro todavía no tiene carreras a cargo.';
+			else {
+				carrera.replaceChildren(...carreras.map(({ id, nombre }) => new Option(nombre, id)));
+				// Para la administración, que ve todas, conviene empezar por una con algo revisado.
+				carrera.value = (carreras.find(({ revisores }) => revisores.length > 0) ?? carreras[0]).id;
+				formulario.querySelector<HTMLElement>('[data-carrera]')!.hidden = carreras.length === 1;
+				formulario.hidden = false;
+				await elegirCarrera();
+			}
+		}
+	} catch {
+		estado.textContent = 'No pudimos cargar el registro. Recargá la página para probar de nuevo.';
+	}
+</script>
