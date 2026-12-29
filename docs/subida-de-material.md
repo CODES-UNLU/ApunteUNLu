@@ -10,7 +10,7 @@ Cómo entra un archivo al sitio, quién lo revisa y dónde se guarda. Se impleme
 4. **Pendiente:** solo lo ve quien puede revisarlo.
 5. **Revisión** (`/revision`): la hacen los miembros de los centros a cargo de la carrera. Al aprobar completan tipo, título y año; al rechazar escriben el motivo. La decisión le llega a quien lo subió en `/notificaciones`.
 6. **Publicación:** se ve en su materia y en las equivalentes, en los dos sentidos, sin copiar el archivo.
-7. **Control:** el rol `administrador` ve quién decidió y puede revertir. El material vuelve a pendiente y, si estaba publicado, deja de verse en el momento.
+7. **Control:** la presidencia y la vicepresidencia de los centros a cargo de la carrera, y el rol `administrador`, ven en `/registro` quién aprobó o rechazó cada archivo, con buscador y filtros. Solo el `administrador` puede revertir. El material vuelve a pendiente y, si estaba publicado, deja de verse en el momento.
 
 Quien revisa y quien lee no ven quién subió el material.
 
@@ -46,6 +46,14 @@ El listado de cada materia muestra una imagen chica de la primera página de cad
 ```json
 [{ "AllowedOrigins": ["https://apuntes.codesunlu.com.ar"], "AllowedMethods": ["GET"] }]
 ```
+
+### Visitas
+
+El listado de cada materia muestra cuántas veces se abrió cada archivo.
+
+- Suma `GET /api/material/{id}/archivo`, hasta **una visita por persona y por día**. No cuenta abrir lo pendiente, la primera página de lo archivado ni la lectura que hace el sitio para crear la miniatura.
+- En la base queda solo el total (`Materiales.Visitas`), **nunca quién lo abrió**. Para no repetir, la API lo recuerda en memoria: si se reinicia o se duerme, puede volver a contar a la misma persona.
+- Si se revierte la aprobación y se vuelve a aprobar, el total se conserva.
 
 ### Archivado
 

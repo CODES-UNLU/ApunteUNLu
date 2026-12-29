@@ -28,6 +28,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         Carreras.Where(c => AdministradoresCarreras.Any(ac => ac.UsuarioId == usuarioId && ac.CarreraId == c.Id)
             || c.Centros.Any(x => x.Activo && x.Miembros.Any(m => m.UsuarioId == usuarioId)));
 
+    /// <summary>Carreras a cargo de un centro activo donde el usuario es presidencia o vicepresidencia.</summary>
+    public IQueryable<Carrera> CarrerasQueConduce(Guid usuarioId) =>
+        Carreras.Where(c => c.Centros.Any(x => x.Activo
+            && x.Miembros.Any(m => m.UsuarioId == usuarioId && m.Cargo != Cargos.Miembro)));
+
     /// <summary>Lo archivado que alguien espera poder abrir completo.</summary>
     public IQueryable<Material> MaterialesPedidos =>
         Materiales.Where(m => m.Estado == EstadosMaterial.Aprobado && m.EnArchivo && !m.EnPublicados && m.Pedidos.Any());

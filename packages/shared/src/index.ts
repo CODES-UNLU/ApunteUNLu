@@ -151,6 +151,8 @@ export interface MaterialPublicado {
   archivado: boolean;
   /** El usuario ya lo pidió. */
   pedido: boolean;
+  /** Cuántas veces se abrió, hasta una por persona y por día. */
+  visitas: number;
   /** Enlace que vence a la imagen de la primera página. `null` si no tiene. */
   miniatura: string | null;
 }
@@ -216,4 +218,36 @@ export interface MaterialEnRevision {
   tieneArchivo: boolean;
   /** Está publicado sin miniatura y se la puede crear. */
   faltaMiniatura: boolean;
+}
+
+/** Quién decidió sobre un material (`RevisionRegistradaDto`). No dice quién lo subió. */
+export interface RevisionRegistrada {
+  id: string;
+  estado: Exclude<EstadoMaterial, 'pendiente'>;
+  tipo: TipoMaterial | null;
+  titulo: string | null;
+  anio: number | null;
+  planNumero: string;
+  materiaCodigo: string;
+  /** `null` si la materia ya no está en el plan. */
+  materia: string | null;
+  motivoRechazo: string | null;
+  decididoEn: string;
+  /** `null` si se borró la cuenta. */
+  decididoPor: string | null;
+  tieneArchivo: boolean;
+}
+
+/** Respuesta de `GET /api/material/registro` (`RegistroDto`). */
+export interface Registro {
+  /** Cuántas cumplen los filtros, contando las otras páginas. */
+  total: number;
+  revisiones: RevisionRegistrada[];
+}
+
+/** Respuesta de `GET /api/material/registro/carreras` (`CarreraConRegistroDto`). */
+export interface CarreraConRegistro {
+  id: string;
+  nombre: string;
+  revisores: { id: string; email: string }[];
 }

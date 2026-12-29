@@ -135,8 +135,8 @@ const foco =
 		tarjeta.querySelector('h2')!.textContent = `El centro ${invitacion.centro} te invita ${invitaA[invitacion.cargo]}`;
 		tarjeta.querySelector('[data-fecha]')!.textContent = fecha.format(new Date(invitacion.creadaEn));
 		texto.textContent = conduce
-			? 'Si aceptás, vas a poder invitar y quitar a los miembros del centro. La otra autoridad del centro va a ver tu mail y tu cargo.'
-			: 'Si aceptás, vas a ser parte del centro que administra los apuntes de su carrera. Su presidencia y su vicepresidencia van a ver tu mail y tu cargo.';
+			? 'Si aceptás, vas a poder invitar y quitar a los miembros del centro, y ver quién revisó cada archivo de sus carreras. La otra autoridad del centro va a ver tu mail, tu cargo y lo que revises.'
+			: 'Si aceptás, vas a ser parte del centro que administra los apuntes de su carrera. Su presidencia y su vicepresidencia van a ver tu mail, tu cargo y lo que revises.';
 
 		async function responder(metodo: 'POST' | 'DELETE', destino: string, mensaje: string) {
 			error.textContent = '';

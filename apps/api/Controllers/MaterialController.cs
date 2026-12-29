@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text;
 using Api.Data;
 using Api.DTOs;
 using Api.Models;
@@ -9,6 +11,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 
 namespace Api.Controllers;
@@ -22,7 +25,7 @@ namespace Api.Controllers;
 [Route("api/material")]
 public class MaterialController(
     AppDbContext dbContext, Almacenes almacenes, LimpiadorArchivos limpiador, TareasMaterial tareas,
-    ILogger<MaterialController> logger) : ControllerBase
+    IMemoryCache cache, ILogger<MaterialController> logger) : ControllerBase
 {
     /// <summary>Menos que los 30 MB que acepta IIS por defecto en Azure, contando el resto del formulario.</summary>
     public const int MaximoBytes = 25 * 1024 * 1024;
@@ -30,6 +33,7 @@ public class MaterialController(
     private const int MaximoFotos = 40;
     private const int MaximoPendientes = 20;
     private const int PorPagina = 100;
+    private const int RegistroPorPagina = 30;
     private const int MaximoMiniatura = 100 * 1024;
 
     /// <summary>Alcanza para que baje con una conexión lenta. Quien tenga el enlace puede leerlo hasta que venza.</summary>
@@ -71,7 +75,7 @@ public class MaterialController(
             {
                 m.TieneMiniatura,
                 Datos = new MaterialDto(m.Id, m.Tipo!, m.Titulo!, m.Anio, m.Paginas, m.Tamano, m.MateriaCodigo,
-                    m.EnArchivo && !m.EnPublicados, m.Pedidos.Any(p => p.UsuarioId == usuarioId), null),
+                    m.EnArchivo && !m.EnPublicados, m.Pedidos.Any(p => p.UsuarioId == usuarioId), m.Visitas, null),
             })
             .ToListAsync(cancellationToken);
 
@@ -269,6 +273,113 @@ public class MaterialController(
             .ToListAsync(cancellationToken);
     }
 
+    /// <summary>Carreras cuyo registro de revisiones puede ver el usuario, con las personas por las que puede filtrar.</summary>
+    [HttpGet("registro/carreras")]
+    public async Task<List<CarreraConRegistroDto>> ListarCarrerasConRegistro(CancellationToken cancellationToken)
+    {
+        var carreras = await CarrerasConRegistro()
+            .OrderBy(c => c.Nombre)
+            .Select(c => new { c.Id, c.Nombre })
+            .ToListAsync(cancellationToken);
+        var revisores = await dbContext.DecisionesMateriales
+            .Where(d => d.UsuarioId != null
+                && d.Material.Estado != EstadosMaterial.Pendiente
+                && !d.Material.Decisiones.Any(otra => otra.Id > d.Id)
+                && CarrerasConRegistro().Any(c => c.Id == d.Material.CarreraId))
+            .Select(d => new { d.Material.CarreraId, Id = d.UsuarioId!.Value, Email = d.Usuario!.Email! })
+            .Distinct()
+            .OrderBy(r => r.Email)
+            .ToListAsync(cancellationToken);
+        return carreras.ConvertAll(c => new CarreraConRegistroDto(
+            c.Id, c.Nombre,
+            revisores.Where(r => r.CarreraId == c.Id).Select(r => new RevisorDto(r.Id, r.Email)).ToList()));
+    }
+
+    /// <summary>
+    /// Quién aprobó o rechazó cada material de una carrera, primero lo más reciente. Lo ven la presidencia y la
+    /// vicepresidencia de sus centros a cargo, y los administradores generales.
+    /// </summary>
+    [HttpGet("registro")]
+    public async Task<ActionResult<RegistroDto>> ListarRegistro(
+        [FromQuery] FiltroRegistroDto filtro, CancellationToken cancellationToken)
+    {
+        if (!await CarrerasConRegistro().AnyAsync(c => c.Id == filtro.CarreraId, cancellationToken))
+            return Forbid();
+
+        var materiales = dbContext.Materiales
+            .Where(m => m.CarreraId == filtro.CarreraId && m.Estado != EstadosMaterial.Pendiente);
+        if (!string.IsNullOrEmpty(filtro.Estado))
+            materiales = materiales.Where(m => m.Estado == filtro.Estado);
+        if (!string.IsNullOrEmpty(filtro.Tipo))
+            materiales = materiales.Where(m => m.Tipo == filtro.Tipo);
+        if (!string.IsNullOrEmpty(filtro.Plan))
+            materiales = materiales.Where(m => m.PlanNumero == filtro.Plan);
+        if (!string.IsNullOrEmpty(filtro.Materia))
+            materiales = materiales.Where(m => m.MateriaCodigo == filtro.Materia);
+        if (filtro.AnioCursada is { } anio)
+            materiales = materiales.Where(m => dbContext.MateriasPlanes.Any(x =>
+                x.CarreraId == m.CarreraId && x.PlanNumero == m.PlanNumero && x.Codigo == m.MateriaCodigo
+                && (x.Anio ?? FiltroRegistroDto.SinFijo) == anio));
+        if (filtro.Cuatrimestre is { } cuatrimestre)
+            materiales = materiales.Where(m => dbContext.MateriasPlanes.Any(x =>
+                x.CarreraId == m.CarreraId && x.PlanNumero == m.PlanNumero && x.Codigo == m.MateriaCodigo
+                && (x.Cuatrimestre ?? FiltroRegistroDto.SinFijo) == cuatrimestre));
+        if (filtro.RevisorId is { } revisorId)
+            materiales = materiales.Where(m =>
+                m.Decisiones.OrderByDescending(d => d.Id).Select(d => d.UsuarioId).FirstOrDefault() == revisorId);
+        if (filtro.Desde is { } desde)
+        {
+            var inicio = InicioDelDia(desde);
+            materiales = materiales.Where(m => m.DecididoEn >= inicio);
+        }
+        if (filtro.Hasta is { } hasta && hasta < DateOnly.MaxValue)
+        {
+            var fin = InicioDelDia(hasta.AddDays(1));
+            materiales = materiales.Where(m => m.DecididoEn < fin);
+        }
+
+        var consulta = materiales
+            .OrderByDescending(m => m.DecididoEn)
+            .ThenBy(m => m.Id)
+            .Select(m => new RevisionRegistradaDto(
+                m.Id, m.Estado, m.Tipo, m.Titulo, m.Anio, m.PlanNumero, m.MateriaCodigo,
+                dbContext.MateriasPlanes
+                    .Where(x => x.CarreraId == m.CarreraId && x.PlanNumero == m.PlanNumero && x.Codigo == m.MateriaCodigo)
+                    .Select(x => x.Nombre).FirstOrDefault(),
+                m.MotivoRechazo, m.DecididoEn!.Value,
+                m.Decisiones.OrderByDescending(d => d.Id).Select(d => d.Usuario!.Email).FirstOrDefault(),
+                m.EnPendientes || m.EnPublicados || m.EnArchivo));
+
+        var salto = filtro.Pagina * RegistroPorPagina;
+        var palabras = Normalizar(filtro.Texto ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (palabras.Length == 0)
+            return new RegistroDto(
+                await materiales.CountAsync(cancellationToken),
+                await consulta.Skip(salto).Take(RegistroPorPagina).ToListAsync(cancellationToken));
+
+        // Se busca acá y no en la base, que para ignorar las tildes necesita una extensión.
+        var encontradas = (await consulta.ToListAsync(cancellationToken)).FindAll(r =>
+        {
+            var texto = Normalizar($"{r.Titulo} {r.Materia} {r.MateriaCodigo} {r.MotivoRechazo} {r.DecididoPor}");
+            return palabras.All(texto.Contains);
+        });
+        return new RegistroDto(encontradas.Count, encontradas.Skip(salto).Take(RegistroPorPagina).ToList());
+    }
+
+    /// <summary>Se consulta en la base en cada pedido, así un cambio de cargo tiene efecto inmediato.</summary>
+    private IQueryable<Carrera> CarrerasConRegistro() =>
+        EsAdministrador ? dbContext.Carreras : dbContext.CarrerasQueConduce(UsuarioId);
+
+    /// <summary>En hora argentina, que no cambia en el año.</summary>
+    private static DateTimeOffset InicioDelDia(DateOnly dia) =>
+        new DateTimeOffset(dia.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(-3)).ToUniversalTime();
+
+    /// <summary>Sin tildes ni mayúsculas, igual que <c>apps/web/src/scripts/busqueda.ts</c>.</summary>
+    private static string Normalizar(string texto) =>
+        string.Concat(texto.Normalize(NormalizationForm.FormD)
+            .Where(letra => CharUnicodeInfo.GetUnicodeCategory(letra) != UnicodeCategory.NonSpacingMark))
+            .ToLowerInvariant();
+
     [HttpPost("{id:guid}/aprobar")]
     public Task<IActionResult> Aprobar(Guid id, AprobarMaterialDto datos, CancellationToken cancellationToken)
     {
@@ -463,11 +574,13 @@ public class MaterialController(
                 "No pudimos abrir el archivo. Probá de nuevo más tarde.",
                 statusCode: StatusCodes.Status503ServiceUnavailable);
 
-        // Alcanza con anotarlo una vez por día. Ver la muestra no cuenta.
-        if (publicado && !archivado && material.UltimaLectura < DateTimeOffset.UtcNow.AddDays(-1))
+        // Ver la muestra no cuenta.
+        if (publicado && !archivado && EsVisitaNueva(id))
             await dbContext.Materiales
                 .Where(m => m.Id == id)
-                .ExecuteUpdateAsync(m => m.SetProperty(x => x.UltimaLectura, DateTimeOffset.UtcNow), cancellationToken);
+                .ExecuteUpdateAsync(m => m
+                    .SetProperty(x => x.Visitas, x => x.Visitas + 1)
+                    .SetProperty(x => x.UltimaLectura, DateTimeOffset.UtcNow), cancellationToken);
 
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
@@ -481,6 +594,21 @@ public class MaterialController(
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.ContentDisposition = disposicion;
         return File(archivo, "application/pdf");
+    }
+
+    /// <summary>
+    /// Cuenta una visita por persona y por día. Quién abrió qué queda solo en memoria, así que si la API se reinicia o se
+    /// duerme puede contar de nuevo. No cuenta cuando el código del sitio lee el archivo para crear la miniatura.
+    /// </summary>
+    private bool EsVisitaNueva(Guid materialId)
+    {
+        if (Request.Headers["Sec-Fetch-Dest"] == "empty")
+            return false;
+        var clave = ("visita", materialId, UsuarioId);
+        if (cache.TryGetValue(clave, out _))
+            return false;
+        cache.Set(clave, true, TimeSpan.FromDays(1));
+        return true;
     }
 
     /// <summary>Igual que en el listado: si la carrera se cierra, su material deja de verse.</summary>
