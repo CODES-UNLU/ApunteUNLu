@@ -58,31 +58,21 @@ const fondo = deshabilitada ? 'bg-neutral-400 dark:bg-neutral-700' : color;
 		{deshabilitada && <Dibujo class="size-8 shrink-0 opacity-70 sm:hidden" stroke-width={1.5} />}
 		<div>
 			<Titulo class="text-lg leading-snug font-bold">
-				{href ? <a href={href} class="outline-none after:absolute after:inset-0">{titulo}</a> : titulo}
+				{/* El enlace cubre toda la tarjeta, por encima de todo: así "Ver material" también abre */}
+				{href ? <a href={href} class="outline-none after:absolute after:inset-0 after:z-10">{titulo}</a> : titulo}
 			</Titulo>
 			<p data-detalle class="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400">{detalle}</p>
 		</div>
 	</div>
 
-	{
-		deshabilitada ? (
-			<div
-				class="mx-3 mb-3 hidden h-11.5 items-center justify-center rounded-[10px] bg-neutral-300/60 text-[0.8125rem] font-bold sm:flex dark:bg-white/6"
-				aria-hidden="true"
-			>
-				No disponible
-			</div>
-		) : (
-			<div
-				class={`relative mx-3 mb-3 flex justify-center overflow-hidden rounded-[10px] p-2 shadow-md ${fondo}`}
-				aria-hidden="true"
-			>
-				<div class="absolute inset-0 bg-linear-135 from-white/28 to-transparent to-60%" />
-				<span class="relative flex h-7.5 items-center gap-1.5 rounded-md bg-white px-3.5 text-[0.8125rem] font-bold text-neutral-900">
-					Ver material
-					<ChevronRight class="size-3.5" />
-				</span>
-			</div>
-		)
-	}
+	<!-- En celular, la deshabilitada no lleva pie -->
+	<p
+		class:list={[
+			'items-center gap-1 px-5 pb-4 text-sm font-bold',
+			deshabilitada ? 'hidden sm:flex' : 'flex text-brand-700 dark:text-brand-300',
+		]}
+		aria-hidden="true"
+	>
+		{deshabilitada ? 'No disponible' : <>Ver material <ChevronRight class="size-4" /></>}
+	</p>
 </li>
