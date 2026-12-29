@@ -20,6 +20,8 @@ interface Props {
 	requiereSesion?: boolean;
 	/** Menú y accesos de la barra superior. /ingresar no los muestra. */
 	navegacion?: boolean;
+	/** Centra el contenido en el alto de la pantalla, si sobra lugar. */
+	centrado?: boolean;
 	description?: string;
 }
 
@@ -30,6 +32,7 @@ const {
 	pedirTerminos = true,
 	requiereSesion = true,
 	navegacion = true,
+	centrado = false,
 	description = 'Apuntes, parciales y finales que comparten los estudiantes, ordenados por carrera y materia. Sitio no oficial.',
 } = Astro.props;
 ---
@@ -82,7 +85,7 @@ const {
 		<title>{title}</title>
 	</head>
 	<body
-		class="min-h-dvh bg-neutral-100 font-sans text-neutral-900 antialiased dark:bg-noche-fondo dark:text-neutral-200"
+		class="flex min-h-dvh flex-col bg-neutral-100 font-sans text-neutral-900 antialiased dark:bg-noche-fondo dark:text-neutral-200"
 	>
 		{requiereSesion && <ControlSesion />}
 		<PantallaBienvenida />
@@ -91,9 +94,10 @@ const {
 		<Header ubicacion={ubicacion} volver={volver} navegacion={navegacion} />
 		{navegacion && <Navegacion />}
 		<!-- El espacio de abajo (celular) y de la izquierda (escritorio) es el lugar de la navegación fija -->
-		<div class:list={{ 'pb-20 lg:pb-0 lg:pl-14': navegacion }}>
-			<div class="mx-auto max-w-[110rem] px-3 pt-6 sm:px-5">
-				<main>
+		<div class:list={['flex flex-1 flex-col', { 'pb-20 lg:pb-0 lg:pl-14': navegacion }]}>
+			<!-- El contenido ocupa el alto que sobra, así el pie queda siempre abajo -->
+			<div class="mx-auto flex w-full max-w-[110rem] flex-1 flex-col px-3 pt-6 sm:px-5">
+				<main class:list={['flex-1', { 'flex flex-col justify-center': centrado }]}>
 					<slot />
 				</main>
 				<Footer />
