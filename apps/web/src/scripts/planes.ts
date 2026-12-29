@@ -16,6 +16,28 @@ export const nombrePlan = ({ plan, vigente }: Plan) => (vigente ? `${plan} (vige
 export const nombreMateria = ({ nombre, codigo, codigoInterno }: MateriaDePlan) =>
 	codigoInterno ? nombre : `${nombre} (${codigo})`;
 
+/**
+ * De qué materia y plan viene un material cuando se muestra en una materia equivalente.
+ * Vacío si es de la misma materia que se está viendo.
+ */
+export function origenMaterial(
+	planes: Plan[],
+	codigoActual: string,
+	material: { materiaCodigo: string; planNumero?: string },
+) {
+	if (material.materiaCodigo === codigoActual) return '';
+	const delPlan = planes.find(({ plan }) => plan === material.planNumero);
+	const enSuPlan = delPlan?.materias.find(({ codigo }) => codigo === material.materiaCodigo);
+	if (delPlan && enSuPlan) return `De ${nombreMateria(enSuPlan)}, plan ${delPlan.plan}`;
+
+	const encontrada = planes.flatMap((plan) => {
+		const materia = plan.materias.find(({ codigo }) => codigo === material.materiaCodigo);
+		return materia ? [{ plan: plan.plan, materia }] : [];
+	})[0];
+	if (!encontrada) return '';
+	return `De ${nombreMateria(encontrada.materia)}, plan ${material.planNumero || encontrada.plan}`;
+}
+
 export const momento = ({ anio, cuatrimestre }: MateriaDePlan) =>
 	anio === null
 		? 'Sin cuatrimestre fijo'

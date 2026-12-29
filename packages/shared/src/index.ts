@@ -145,6 +145,8 @@ export interface MaterialPublicado {
   paginas: number;
   /** En bytes. */
   tamano: number;
+  /** Plan que eligió quien lo subió. Puede ser otro si el material viene de una equivalencia. */
+  planNumero: string;
   /** Puede ser el de una materia equivalente a la que se consultó. */
   materiaCodigo: string;
   /** Sólo se puede abrir la primera página. El resto hay que pedirlo. */

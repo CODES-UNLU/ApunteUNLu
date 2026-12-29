@@ -177,7 +177,7 @@ const enlace =
 	import type { MaterialPublicado, MateriaDePlan, Plan } from '@apunteunlu/shared';
 	import { clonar, enviar, obtener } from '../../../scripts/api';
 	import { describirArchivo, direccionArchivo } from '../../../scripts/material';
-	import { direccionMateria, momento, nombreMateria, nombrePlan, obtenerPlanes } from '../../../scripts/planes';
+	import { direccionMateria, momento, nombreMateria, nombrePlan, obtenerPlanes, origenMaterial } from '../../../scripts/planes';
 
 	const estado = document.querySelector<HTMLElement>('#materia-estado')!;
 	const contenido = document.querySelector<HTMLElement>('#materia')!;
@@ -317,11 +317,10 @@ const enlace =
 						const fila = clonar<HTMLElement>(plantilla('material'));
 						fila.querySelector('a')!.href = direccionArchivo(uno.id);
 						fila.querySelector('[data-titulo]')!.textContent = uno.titulo;
-						const otra = uno.materiaCodigo !== codigo && planes.flatMap((plan) => buscar(plan, uno.materiaCodigo) ?? [])[0];
 						fila.querySelector('[data-detalle]')!.textContent = [
 							uno.anio,
 							describirArchivo(uno),
-							otra && `De ${nombreMateria(otra)}`,
+							origenMaterial(planes, codigo, uno),
 						]
 							.filter(Boolean)
 							.join(' · ');

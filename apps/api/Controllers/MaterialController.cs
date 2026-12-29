@@ -74,7 +74,7 @@ public class MaterialController(
             .Select(m => new
             {
                 m.TieneMiniatura,
-                Datos = new MaterialDto(m.Id, m.Tipo!, m.Titulo!, m.Anio, m.Paginas, m.Tamano, m.MateriaCodigo,
+                Datos = new MaterialDto(m.Id, m.Tipo!, m.Titulo!, m.Anio, m.Paginas, m.Tamano, m.PlanNumero, m.MateriaCodigo,
                     m.EnArchivo && !m.EnPublicados, m.Pedidos.Any(p => p.UsuarioId == usuarioId), m.Visitas, null),
             })
             .ToListAsync(cancellationToken);
