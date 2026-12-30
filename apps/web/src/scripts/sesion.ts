@@ -3,6 +3,9 @@ import type { UsuarioActual } from '@apunteunlu/shared';
 /** Marca de esta pestaña: evita ocultar cada página mientras se vuelve a comprobar la sesión. La lee Layout.astro. */
 const MARCA = 'con_sesion';
 
+/** Accesos del menú que le tocaban la última vez, para mostrarlos sin esperar a la API. Lo lee Navegacion.astro. */
+export const ACCESOS = 'accesos';
+
 /** La API gratuita se duerme y tarda en arrancar: antes de darla por caída se le da este tiempo. */
 const ESPERA = 45_000;
 
@@ -12,7 +15,10 @@ export const CARRERAS_POSPUESTO = 'carreras_pospuesto';
 function marcar(conSesion: boolean) {
 	try {
 		if (conSesion) sessionStorage.setItem(MARCA, '1');
-		else sessionStorage.removeItem(MARCA);
+		else {
+			sessionStorage.removeItem(MARCA);
+			sessionStorage.removeItem(ACCESOS);
+		}
 	} catch {
 		// Si el navegador bloquea el almacenamiento, se espera la comprobación en cada página.
 	}
