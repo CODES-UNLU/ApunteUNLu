@@ -12,6 +12,8 @@ import Layout from '../../../layouts/Layout.astro';
 import Boton from '../../../components/Boton.astro';
 import Buscador from '../../../components/Buscador.astro';
 import CarreraAbierta from '../../../components/CarreraAbierta.astro';
+import EsqueletoFilas from '../../../components/EsqueletoFilas.astro';
+import EsqueletoMateria from '../../../components/EsqueletoMateria.astro';
 import MenuTipos from '../../../components/MenuTipos.astro';
 import Tarjeta from '../../../components/Tarjeta.astro';
 import TituloPagina from '../../../components/TituloPagina.astro';
@@ -38,11 +40,16 @@ const enlace =
 	description={`Apuntes, parciales y finales de una materia de ${carrera.nombre}. Sitio no oficial.`}
 >
 	<CarreraAbierta id={carrera.id}>
+		<EsqueletoMateria slot="cargando" />
+
 		<div id="materia-estado" data-carrera={carrera.id}>
-			<Tarjeta>
-				<p role="status" class="leading-relaxed">Cargando la materia…</p>
-				<div class="mt-5"><Boton href={`/carreras/${carrera.id}`} variante="borde">Ver todas las materias</Boton></div>
-			</Tarjeta>
+			<div data-esqueleto><EsqueletoMateria /></div>
+			<div data-aviso class="sr-only">
+				<Tarjeta>
+					<p role="status" class="leading-relaxed">Cargando la materia…</p>
+					<div class="mt-5"><Boton href={`/carreras/${carrera.id}`} variante="borde">Ver todas las materias</Boton></div>
+				</Tarjeta>
+			</div>
 		</div>
 
 		<div id="materia" hidden>
@@ -107,6 +114,7 @@ const enlace =
 							<Tarjeta>
 								<TituloSeccion>{tipo.titulo}</TituloSeccion>
 								<p data-vacio data-texto={tipo.vacio} class="mt-4 text-neutral-600 dark:text-neutral-400">Cargando…</p>
+								<EsqueletoFilas />
 								<ul data-material class="mt-4 divide-y divide-neutral-200 empty:hidden dark:divide-neutral-700 [&[hidden]]:hidden"></ul>
 								<div data-carpetas class="mt-4 grid gap-3 empty:hidden [&[hidden]]:hidden"></div>
 							</Tarjeta>
@@ -484,7 +492,16 @@ const enlace =
 		} catch {
 			for (const seccion of secciones)
 				seccion.querySelector('[data-vacio]')!.textContent = 'No pudimos cargar el material. Recargá la página para probar de nuevo.';
+		} finally {
+			for (const esqueleto of contenido.querySelectorAll('[data-esqueleto]')) esqueleto.remove();
 		}
+	}
+
+	/** Cambia el esqueleto por el aviso a la vista. */
+	function avisar(texto: string) {
+		estado.querySelector('[data-esqueleto]')?.remove();
+		estado.querySelector('[data-aviso]')!.classList.remove('sr-only');
+		estado.querySelector('p')!.textContent = texto;
 	}
 
 	try {
@@ -495,7 +512,7 @@ const enlace =
 			return materia ? [{ plan, materia }] : [];
 		});
 		if (enPlanes.length === 0) {
-			estado.querySelector('p')!.textContent = 'No encontramos esa materia en los planes de la carrera.';
+			avisar('No encontramos esa materia en los planes de la carrera.');
 		} else {
 			const [{ materia }] = enPlanes;
 			document.title = `${materia.nombre} · Apuntes`;
@@ -512,7 +529,7 @@ const enlace =
 			void cargarMaterial(planes, codigo);
 		}
 	} catch {
-		estado.querySelector('p')!.textContent = 'No pudimos cargar la materia. Recargá la página para probar de nuevo.';
+		avisar('No pudimos cargar la materia. Recargá la página para probar de nuevo.');
 	}
 
 	// El menú filtra por tipo según el # de la dirección. Sin JavaScript se ven todos.

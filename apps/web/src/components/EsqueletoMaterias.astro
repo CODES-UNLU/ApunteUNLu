@@ -1,0 +1,12 @@
+---
+// Un cuatrimestre vacío: la barra del título y sus tarjetas, mientras cargan las materias.
+import EsqueletoTarjetas from './EsqueletoTarjetas.astro';
+import GrillaAulas from './GrillaAulas.astro';
+---
+
+<div aria-hidden="true">
+	<div class="h-10 rounded-r border-l-4 border-neutral-300 bg-neutral-200 motion-safe:animate-pulse dark:border-white/20 dark:bg-white/10"></div>
+	<div class="mt-4">
+		<GrillaAulas><EsqueletoTarjetas /></GrillaAulas>
+	</div>
+</div>
