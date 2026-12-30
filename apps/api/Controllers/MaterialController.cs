@@ -527,6 +527,45 @@ public class MaterialController(
             .ToListAsync(cancellationToken);
 
     /// <summary>
+    /// Sube, lee y borra un archivo chico en Google Drive. El plan gratuito de Azure no guarda los registros, así que es
+    /// la forma de saber si funciona. El error lo ve solo la administración y no trae las claves.
+    /// </summary>
+    [Authorize(Roles = Roles.Administrador)]
+    [HttpPost("archivo/probar")]
+    public async Task<IActionResult> ProbarArchivo(CancellationToken cancellationToken)
+    {
+        if (almacenes.Archivo is not { } archivo)
+            return Problem(
+                "Falta configurar Google Drive. Revisá que estén las tres variables Almacenamiento__Drive__ en Azure.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        var clave = $"prueba-{Guid.NewGuid():N}.pdf";
+        var contenido = Encoding.UTF8.GetBytes(clave);
+        try
+        {
+            try
+            {
+                await archivo.GuardarAsync(clave, new MemoryStream(contenido), cancellationToken);
+                using var leido = new MemoryStream();
+                await using (var origen = await archivo.AbrirAsync(clave, cancellationToken)
+                    ?? throw new InvalidOperationException("El archivo de prueba no aparece en Google Drive."))
+                    await origen.CopyToAsync(leido, cancellationToken);
+                if (!leido.ToArray().SequenceEqual(contenido))
+                    throw new InvalidOperationException("El archivo de prueba volvió distinto.");
+            }
+            finally
+            {
+                await archivo.BorrarAsync(clave, CancellationToken.None);
+            }
+            return NoContent();
+        }
+        catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(error, "Falló la prueba de Google Drive.");
+            return Problem($"No funciona. {error.Message}", statusCode: StatusCodes.Status502BadGateway);
+        }
+    }
+
+    /// <summary>
     /// Lleva al PDF, o a su primera página si está archivado. Lo aprobado lo lee cualquiera con sesión; el resto, solo
     /// quien lo puede revisar. El archivo no pasa por la API, que tiene poca salida de datos: va con un enlace que vence.
     /// </summary>

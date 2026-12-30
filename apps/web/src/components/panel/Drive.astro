@@ -1,0 +1,30 @@
+---
+// Prueba el Google Drive donde se guarda lo archivado. El plan gratuito de Azure no guarda registros para revisarlo ahí.
+import Tarjeta from '../Tarjeta.astro';
+import TituloSeccion from '../TituloSeccion.astro';
+import { boton } from './estilos';
+---
+
+<Tarjeta id="panel-drive">
+	<TituloSeccion>Google Drive</TituloSeccion>
+	<p class="mt-4 max-w-prose leading-relaxed">
+		Ahí se guarda completo lo que nadie abre durante 3 meses. La prueba sube un archivo chico, lo lee y lo borra.
+	</p>
+	<button id="probar-drive" type="button" class={`mt-4 ${boton}`}>Probar Google Drive</button>
+	<p id="resultado-drive" role="status" class="mt-2 max-w-prose leading-relaxed wrap-anywhere empty:hidden"></p>
+</Tarjeta>
+
+<script>
+	import { enviar } from '../../scripts/api';
+
+	const probar = document.querySelector<HTMLButtonElement>('#probar-drive')!;
+	const resultado = document.querySelector<HTMLElement>('#resultado-drive')!;
+
+	probar.addEventListener('click', async () => {
+		probar.disabled = true;
+		resultado.textContent = 'Probando…';
+		const { error } = await enviar('POST', '/api/material/archivo/probar');
+		probar.disabled = false;
+		resultado.textContent = error ?? 'Funciona: se pudo subir, leer y borrar un archivo.';
+	});
+</script>

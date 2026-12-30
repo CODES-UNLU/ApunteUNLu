@@ -67,7 +67,7 @@ Lo hace la API sola (`TareasMaterial` y `AlmacenDrive`), sin que nadie tenga que
 No se archiva lo que tiene una sola página, porque la muestra sería el archivo entero, ni lo que pesa más de 25 MB.
 
 - **Tope por día:** mover un archivo gasta la salida de datos de la API. Entre archivar y recuperar se mueven hasta 50 MB por día, y archivar solo usa 30 MB, para que quede lugar para los pedidos. Lo que no entra sigue al otro día.
-- **Si algo falla**, el archivo se queda donde está y se reintenta al otro día. El motivo queda en los registros de la API: si dice `invalid_grant`, hay que volver a autorizar.
+- **Si algo falla**, el archivo se queda donde está y se reintenta al otro día. Para saber el motivo, el rol `administrador` puede usar **Probar Google Drive** en `/panel`: sube un archivo chico, lo lee y lo borra. Si dice `invalid_grant`, hay que volver a autorizar. No hay aviso automático.
 - **Sin Drive configurado** no se archiva nada y todo queda en R2.
 - **No mover a la papelera ni compartir con un enlace público** la carpeta de Drive: el material se lee solo con sesión en el sitio.
 
@@ -79,6 +79,7 @@ Se hace una sola vez. El permiso es `drive.file`: la API solo ve los archivos qu
 2. En *Google Auth Platform* → *Acceso a los datos*, agregar el permiso `https://www.googleapis.com/auth/drive.file`. En *Público*, comprobar que la aplicación esté **en producción**: si está en pruebas, el permiso vence a los 7 días.
 3. En *Clientes*, crear uno de tipo **App de escritorio**.
 4. En la terminal propia, nunca en el chat de una IA: `bun scripts/autorizar-drive.ts`. Pide el ID y el secreto, y muestra las tres variables para cargar en Azure.
+5. En `/panel`, tocar **Probar Google Drive**.
 
 Google anula el permiso si pasa 6 meses sin usarse, así que la API lo usa al arrancar y una vez por día. Se puede quitar en cualquier momento desde [la cuenta de Google](https://myaccount.google.com/connections). **No borrar ni cambiar el cliente**: con otro, la API puede dejar de ver lo ya archivado.
 
