@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import Boton from '../../components/Boton.astro';
 import Buscador from '../../components/Buscador.astro';
 import CentrosAfiliados from '../../components/CentrosAfiliados.astro';
+import EsqueletoTarjetas from '../../components/EsqueletoTarjetas.astro';
 import Filtro from '../../components/Filtro.astro';
 import GrillaAulas from '../../components/GrillaAulas.astro';
 import TarjetaAula from '../../components/TarjetaAula.astro';
@@ -31,7 +32,7 @@ const listado = grupos.flatMap((grupo) => grupo.carreras);
 			</form>
 			<p id="cantidad" class="my-3 text-sm text-neutral-600 dark:text-neutral-400" aria-live="polite">Cargando las carreras…</p>
 
-			<GrillaAulas id="carreras" />
+			<GrillaAulas id="carreras"><EsqueletoTarjetas /></GrillaAulas>
 			{
 				listado.map((carrera) => (
 					<>
@@ -131,6 +132,7 @@ const listado = grupos.flatMap((grupo) => grupo.carreras);
 		grilla.replaceChildren(...tarjetas);
 		filtrar();
 	} catch {
+		grilla.replaceChildren();
 		cantidad.textContent = 'No pudimos cargar las carreras. Recargá la página para probar de nuevo.';
 	}
 </script>

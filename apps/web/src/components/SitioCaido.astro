@@ -1,0 +1,58 @@
+---
+// Cierra el sitio cuando la API no responde. Es un <dialog> modal: queda arriba de todo y el resto no se puede tocar.
+import ServerCrash from '@lucide/astro/icons/server-crash';
+import AvisoNoOficial from './AvisoNoOficial.astro';
+---
+
+<dialog
+	id="sitio-caido"
+	aria-labelledby="titulo-caido"
+	aria-describedby="texto-caido"
+	class="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-neutral-100 px-5 py-8 text-center text-neutral-900 open:flex open:flex-col dark:bg-noche-fondo dark:text-neutral-200"
+>
+	<div class="m-auto flex w-full max-w-2xl flex-col items-center gap-5">
+		<ServerCrash class="size-24 text-brand-700 sm:size-32 dark:text-brand-300" stroke-width={1.5} />
+		<h2 id="titulo-caido" class="font-display text-5xl leading-tight font-bold text-brand-700 sm:text-7xl dark:text-brand-300">
+			El sitio está caído
+		</h2>
+		<p class="text-3xl font-bold sm:text-4xl">¡Ya volvemos!</p>
+		<p id="texto-caido" class="max-w-prose text-lg leading-relaxed">
+			No nos podemos conectar con el servidor. No hace falta que hagas nada: la página se recarga sola cuando vuelva.
+		</p>
+		<button
+			type="button"
+			class="min-h-12 w-full cursor-pointer rounded-md bg-brand-700 px-6 text-lg font-bold text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:w-auto dark:focus-visible:outline-brand-300"
+		>
+			Probar de nuevo
+		</button>
+		<div class="mt-4 text-left"><AvisoNoOficial /></div>
+	</div>
+</dialog>
+
+<script>
+	import { apiResponde, obtenerUsuario } from '../scripts/sesion';
+
+	const CADA = 30_000;
+	const pantalla = document.querySelector<HTMLDialogElement>('#sitio-caido')!;
+	pantalla.querySelector('button')!.addEventListener('click', () => location.reload());
+
+	async function esperarVuelta() {
+		// Con la pestaña en segundo plano no se pregunta.
+		if (!document.hidden && (await apiResponde())) location.reload();
+		else setTimeout(esperarVuelta, CADA);
+	}
+
+	obtenerUsuario().catch(() => {
+		if (!navigator.onLine) {
+			pantalla.querySelector('#titulo-caido')!.textContent = 'Te quedaste sin conexión';
+			pantalla.querySelector('#texto-caido')!.textContent = 'Revisá tu internet. La página se recarga sola cuando vuelva.';
+		}
+		// El modal de términos no se abre encima.
+		document.documentElement.classList.add('caido');
+		pantalla.showModal();
+		// Escape no la cierra.
+		pantalla.addEventListener('cancel', (evento) => evento.preventDefault());
+		pantalla.addEventListener('close', () => pantalla.showModal());
+		setTimeout(esperarVuelta, CADA);
+	});
+</script>

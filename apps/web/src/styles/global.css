@@ -76,7 +76,7 @@
 }
 
 /* Hasta comprobar la sesión sólo se ve ese aviso (ver ControlSesion.astro). */
-.sin-sesion body > :not(#control-sesion) {
+.sin-sesion body > :not(#control-sesion):not(#sitio-caido) {
   display: none !important;
 }
 
@@ -85,7 +85,7 @@
 }
 
 /* Hasta aceptar los términos sólo se ve el modal (ver ModalTerminos.astro). */
-.sin-aceptar body > :not(#modal-terminos):not(#pantalla-bienvenida):not(#control-sesion) {
+.sin-aceptar body > :not(#modal-terminos):not(#pantalla-bienvenida):not(#control-sesion):not(#sitio-caido) {
   display: none !important;
 }
 

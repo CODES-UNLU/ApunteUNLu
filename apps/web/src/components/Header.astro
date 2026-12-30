@@ -176,6 +176,6 @@ const esInicio = Astro.url.pathname === '/';
 			menu.querySelector('[data-email]')!.textContent = usuario?.email ?? '';
 		})
 		.catch(() => {
-			// Sin API no se puede ingresar, pero el sitio se usa igual.
+			// Sin API, SitioCaido.astro cierra el sitio.
 		});
 </script>

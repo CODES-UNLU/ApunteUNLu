@@ -126,8 +126,16 @@ const esActual = (href: string) => (href === '/' ? ruta === '/' : ruta === href 
 	</button>
 </div>
 
+<!-- En línea, para que los accesos ya conocidos aparezcan al dibujar la página, sin esperar a la API -->
+<script is:inline>
+	try {
+		for (const acceso of JSON.parse(sessionStorage.getItem('accesos') ?? '[]'))
+			for (const elemento of document.querySelectorAll(`[data-acceso="${acceso}"]`)) elemento.hidden = false;
+	} catch {}
+</script>
+
 <script>
-	import { centrosQueConduce, cerrarSesion, esAdministrador, obtenerUsuario, puedeRevisar } from '../scripts/sesion';
+	import { ACCESOS, centrosQueConduce, cerrarSesion, esAdministrador, obtenerUsuario, puedeRevisar } from '../scripts/sesion';
 
 	for (const boton of document.querySelectorAll<HTMLButtonElement>('nav [data-salir], #menu-accesos [data-salir]')) {
 		boton.addEventListener('click', async () => {
@@ -147,15 +155,24 @@ const esActual = (href: string) => (href === '/' ? ruta === '/' : ruta === href 
 
 	obtenerUsuario()
 		.then((usuario) => {
-			mostrar('menu', !!usuario);
-			mostrar('salir', !!usuario);
-			mostrar('panel', esAdministrador(usuario));
-			mostrar('revision', puedeRevisar(usuario));
-			mostrar('registro', esAdministrador(usuario) || centrosQueConduce(usuario).length > 0);
-			// Los administradores entran desde el panel.
-			mostrar('miembros', !esAdministrador(usuario) && centrosQueConduce(usuario).length > 0);
+			const conduce = centrosQueConduce(usuario).length > 0;
+			const accesos = {
+				menu: !!usuario,
+				salir: !!usuario,
+				panel: esAdministrador(usuario),
+				revision: puedeRevisar(usuario),
+				registro: esAdministrador(usuario) || conduce,
+				// Los administradores entran desde el panel.
+				miembros: !esAdministrador(usuario) && conduce,
+			};
+			for (const [acceso, visible] of Object.entries(accesos)) mostrar(acceso, visible);
+			try {
+				sessionStorage.setItem(ACCESOS, JSON.stringify(Object.entries(accesos).flatMap(([acceso, visible]) => (visible ? acceso : []))));
+			} catch {
+				// Si el navegador bloquea el almacenamiento, se espera a la API en cada página.
+			}
 		})
 		.catch(() => {
-			// Sin API no se sabe si hay sesión: los accesos quedan ocultos.
+			// Sin API, SitioCaido.astro cierra el sitio.
 		});
 </script>

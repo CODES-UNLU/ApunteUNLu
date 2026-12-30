@@ -1,6 +1,7 @@
 ---
 // Buscador, filtros y tarjetas de las materias de una carrera, según los planes cargados en la base.
 import Buscador from './Buscador.astro';
+import EsqueletoMaterias from './EsqueletoMaterias.astro';
 import Filtro from './Filtro.astro';
 import GrillaAulas from './GrillaAulas.astro';
 import TarjetaAula from './TarjetaAula.astro';
@@ -27,7 +28,7 @@ const { carrera } = Astro.props;
 
 <p id="cantidad" class="my-3 text-sm text-neutral-600 dark:text-neutral-400" aria-live="polite">Cargando las materias…</p>
 
-<div id="materias"></div>
+<div id="materias"><EsqueletoMaterias /></div>
 
 <button
 	id="ver-todas"
@@ -206,6 +207,7 @@ const { carrera } = Astro.props;
 			obtener<CantidadesMaterial>(`/api/material/cantidades?carreraId=${encodeURIComponent(carrera)}`).catch(() => null),
 		]);
 		if (planes.length === 0) {
+			contenedor.replaceChildren();
 			cantidad.textContent = 'Todavía no cargamos las materias de esta carrera.';
 		} else {
 			plan.replaceChildren(...planes.map((uno) => new Option(nombrePlan(uno), uno.plan)));
@@ -222,6 +224,7 @@ const { carrera } = Astro.props;
 			});
 		}
 	} catch {
+		contenedor.replaceChildren();
 		cantidad.textContent = 'No pudimos cargar las materias. Recargá la página para probar de nuevo.';
 	}
 </script>

@@ -22,25 +22,10 @@ import { tipos } from '../data/tipos';
 					<p id="error-ingreso" role="alert" hidden class="mt-4 rounded-md bg-anio-5 px-4 py-3 font-medium text-white">
 						No pudimos iniciar sesión. Probá de nuevo.
 					</p>
-					<div
-						id="api-caida"
-						role="alert"
-						hidden
-						class="mt-4 rounded-md border border-l-4 border-neutral-300 border-l-anio-5 px-4 py-3 dark:border-neutral-700 dark:border-l-anio-5"
-					>
-						<p class="font-bold">El ingreso no está disponible</p>
-						<p class="mt-1 leading-relaxed">No pudimos conectarnos con el servidor. Esperá unos minutos y probá de nuevo.</p>
-						<button
-							type="button"
-							class="min-h-11 cursor-pointer font-medium text-brand-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-600 dark:text-brand-300 dark:focus-visible:outline-brand-300"
-						>
-							Probar de nuevo
-						</button>
-					</div>
 					<a
 						id="continuar-google"
 						href="/api/auth/google"
-						class="mt-5 flex min-h-12 w-full items-center justify-center gap-2.5 rounded-md bg-linear-120 from-brand-700 to-brand-600 px-5 font-bold text-white transition hover:from-brand-800 hover:to-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+						class="mt-5 flex min-h-12 w-full items-center justify-center gap-2.5 rounded-md bg-linear-120 from-brand-700 to-brand-600 px-5 font-bold text-white transition hover:from-brand-800 hover:to-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300"
 					>
 						<LogIn class="size-5" />
 						Continuar con Google
@@ -101,8 +86,6 @@ import { tipos } from '../data/tipos';
 
 	const destino = destinoSeguro();
 	const continuar = document.querySelector<HTMLAnchorElement>('#continuar-google')!;
-	const caida = document.querySelector<HTMLElement>('#api-caida')!;
-	caida.querySelector('button')!.addEventListener('click', () => location.reload());
 	continuar.href = `/api/auth/google?volver=${encodeURIComponent(destino)}`;
 	document.querySelector<HTMLElement>('#error-ingreso')!.hidden = !parametros.has('error_sesion');
 
@@ -111,11 +94,6 @@ import { tipos } from '../data/tipos';
 			if (usuario) location.replace(destino);
 		})
 		.catch(() => {
-			// Sin API no se puede entrar. Un enlace no admite `disabled`: sin `href` no se puede seguir ni enfocar.
-			continuar.removeAttribute('href');
-			continuar.setAttribute('role', 'link');
-			continuar.setAttribute('aria-disabled', 'true');
-			document.querySelector<HTMLElement>('#error-ingreso')!.hidden = true;
-			caida.hidden = false;
+			// Sin API, SitioCaido.astro cierra el sitio.
 		});
 </script>

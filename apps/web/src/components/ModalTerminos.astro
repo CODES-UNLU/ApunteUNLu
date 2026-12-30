@@ -60,7 +60,8 @@ import { VERSION_TERMINOS } from '../data/terminos';
 	const raiz = document.documentElement;
 	const modal = document.querySelector<HTMLDialogElement>('#modal-terminos')!;
 	const rechazo = document.querySelector<HTMLElement>('#aviso-rechazo')!;
-	const pendiente = () => raiz.classList.contains('sin-aceptar');
+	// Con el sitio caído no se abre, para no taparlo.
+	const pendiente = () => raiz.classList.contains('sin-aceptar') && !raiz.classList.contains('caido');
 	const abrirSiPendiente = () => {
 		if (pendiente() && !modal.open) modal.showModal();
 	};

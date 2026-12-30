@@ -205,7 +205,7 @@ const foco =
 			if (!usuario || usuario.carrerasCursadas.length > 0 || sessionStorage.getItem(POSPUESTO)) return;
 			await abrir(usuario);
 		} catch {
-			// Sin API, el sitio se usa igual.
+			// Sin API, SitioCaido.astro cierra el sitio.
 		}
 	}
 

@@ -9,21 +9,15 @@
 	class="hidden min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center"
 >
 	<p data-mensaje>Comprobando tu sesión…</p>
-	<button
-		type="button"
-		hidden
-		class="min-h-11 cursor-pointer rounded-md bg-brand-700 px-5 font-medium text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:focus-visible:outline-brand-300"
-	>
-		Probar de nuevo
-	</button>
 </div>
 
 <script>
 	import { obtenerUsuario } from '../scripts/sesion';
 
 	const aviso = document.querySelector<HTMLElement>('#control-sesion')!;
-	const reintentar = aviso.querySelector('button')!;
-	reintentar.addEventListener('click', () => location.reload());
+	const demora = setTimeout(() => {
+		aviso.querySelector('[data-mensaje]')!.textContent = 'El servidor está arrancando. Puede tardar un minuto…';
+	}, 6000);
 
 	function irAIngresar() {
 		const destino = new URL(location.href);
@@ -45,8 +39,8 @@
 			irAIngresar();
 		}
 	} catch {
-		// Si la sesión ya se había comprobado en esta pestaña, la página sigue visible.
-		aviso.querySelector('[data-mensaje]')!.textContent = 'No pudimos comprobar tu sesión. Revisá tu conexión.';
-		reintentar.hidden = false;
+		// Sin API, SitioCaido.astro cierra el sitio.
+	} finally {
+		clearTimeout(demora);
 	}
 </script>

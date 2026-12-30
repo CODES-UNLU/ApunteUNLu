@@ -1,6 +1,7 @@
 ---
 // Muestra el contenido sólo si la carrera está abierta: activa y con un centro a cargo, según la base.
 // `[data-centro]` adentro del contenido se completa con el nombre de los centros a cargo.
+// Con el slot `cargando`, mientras se comprueba se ve ese esqueleto y el aviso queda para el lector de pantalla.
 import Boton from './Boton.astro';
 import Tarjeta from './Tarjeta.astro';
 
@@ -9,13 +10,17 @@ interface Props {
 }
 
 const { id } = Astro.props;
+const conEsqueleto = Astro.slots.has('cargando');
 ---
 
 <div id="carrera-cerrada" data-carrera={id}>
-	<Tarjeta>
-		<p role="status" class="leading-relaxed">Cargando…</p>
-		<div class="mt-5" hidden><Boton href="/centros">Cómo sumar mi carrera</Boton></div>
-	</Tarjeta>
+	{conEsqueleto && <div data-esqueleto><slot name="cargando" /></div>}
+	<div data-aviso class:list={[conEsqueleto && 'sr-only']}>
+		<Tarjeta>
+			<p role="status" class="leading-relaxed">Cargando…</p>
+			<div class="mt-5" hidden><Boton href="/centros">Cómo sumar mi carrera</Boton></div>
+		</Tarjeta>
+	</div>
 </div>
 <div id="carrera-abierta" hidden><slot /></div>
 
@@ -28,6 +33,13 @@ const { id } = Astro.props;
 	const abierta = document.querySelector<HTMLElement>('#carrera-abierta')!;
 	const estado = cerrada.querySelector('p')!;
 
+	/** Cambia el esqueleto por el aviso a la vista. */
+	function avisar(texto: string) {
+		cerrada.querySelector('[data-esqueleto]')?.remove();
+		cerrada.querySelector('[data-aviso]')!.classList.remove('sr-only');
+		estado.textContent = texto;
+	}
+
 	try {
 		const carreras = await obtener<CarreraListada[]>('/api/carreras');
 		const carrera = carreras.find(({ id }) => id === cerrada.dataset.carrera);
@@ -36,10 +48,10 @@ const { id } = Astro.props;
 			cerrada.hidden = true;
 			abierta.hidden = false;
 		} else {
-			estado.textContent = 'Esta carrera no está abierta. Se abre cuando un centro de estudiantes se hace cargo de sus apuntes.';
+			avisar('Esta carrera no está abierta. Se abre cuando un centro de estudiantes se hace cargo de sus apuntes.');
 			cerrada.querySelector<HTMLElement>('[hidden]')!.hidden = false;
 		}
 	} catch {
-		estado.textContent = 'No pudimos cargar la carrera. Recargá la página para probar de nuevo.';
+		avisar('No pudimos cargar la carrera. Recargá la página para probar de nuevo.');
 	}
 </script>
