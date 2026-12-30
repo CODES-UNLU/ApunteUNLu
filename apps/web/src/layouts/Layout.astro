@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import ControlSesion from '../components/ControlSesion.astro';
+import SitioCaido from '../components/SitioCaido.astro';
 import Header from '../components/Header.astro';
 import Navegacion from '../components/Navegacion.astro';
 import Footer from '../components/Footer.astro';
@@ -90,6 +91,8 @@ const {
 		{requiereSesion && <ControlSesion />}
 		<PantallaBienvenida />
 		{pedirTerminos && <ModalTerminos />}
+		<!-- /terminos se puede leer aunque la API no responda -->
+		{pedirTerminos && <SitioCaido />}
 		<ModalCarreras automatico={requiereSesion} />
 		<Header ubicacion={ubicacion} volver={volver} navegacion={navegacion} />
 		{navegacion && <Navegacion />}
