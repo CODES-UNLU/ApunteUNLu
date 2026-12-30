@@ -289,6 +289,9 @@ namespace Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<DateTimeOffset?>("MovidoEn")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Paginas")
                         .HasColumnType("integer");
 

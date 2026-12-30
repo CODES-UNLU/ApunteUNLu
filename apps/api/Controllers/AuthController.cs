@@ -114,9 +114,6 @@ public class AuthController(
         var avisos = await dbContext.Materiales
             .CountAsync(m => m.SubidoPorId == usuario.Id && !m.AvisoVisto, cancellationToken)
             + await dbContext.PedidosListos(usuario.Id).CountAsync(cancellationToken);
-        var pedidos = roles.Contains(Roles.Administrador)
-            ? await dbContext.MaterialesPedidos.CountAsync(cancellationToken)
-            : 0;
 
         var carreras = await dbContext.CarrerasQueAdministra(usuario.Id)
             .Select(c => c.Id)
@@ -138,8 +135,7 @@ public class AuthController(
             cursadas.Where(cc => cc.PlanNumero is not null).ToDictionary(cc => cc.CarreraId, cc => cc.PlanNumero!),
             centros,
             invitaciones,
-            avisos,
-            pedidos);
+            avisos);
     }
 
     /// <summary>

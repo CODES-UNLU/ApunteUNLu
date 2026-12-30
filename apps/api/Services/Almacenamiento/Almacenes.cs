@@ -17,9 +17,6 @@ public interface IAlmacen
     /// <summary>Lo que ocupan todos los archivos, en bytes.</summary>
     Task<long> ObtenerUsoAsync(CancellationToken cancellationToken);
 
-    /// <summary>Copia dentro del almacenamiento, sin que el archivo pase por la API.</summary>
-    Task CopiarAsync(string clave, string destino, CancellationToken cancellationToken);
-
     /// <summary>
     /// Enlace para leer el archivo directo del almacenamiento, sin gastar la salida de datos de la API.
     /// Devuelve <c>null</c> si el almacenamiento no puede crearlos.
@@ -31,11 +28,12 @@ public interface IAlmacen
 }
 
 /// <summary>
-/// Los almacenamientos que usa la API. Garage no está: el servidor propio busca en R2 lo que se archiva. Ver <c>docs/subida-de-material.md</c>.
+/// Los almacenamientos que usa la API. Ver <c>docs/subida-de-material.md</c>.
 /// </summary>
 /// <param name="Pendientes">Azure Blob Storage: lo que falta revisar y lo rechazado hasta que se borra.</param>
 /// <param name="Publicados">Cloudflare R2: lo aprobado, sus miniaturas y la primera página de lo archivado.</param>
-public record Almacenes(IAlmacen? Pendientes, IAlmacen? Publicados)
+/// <param name="Archivo">Google Drive: lo archivado, completo. Si falta, no se archiva nada.</param>
+public record Almacenes(IAlmacen? Pendientes, IAlmacen? Publicados, IAlmacen? Archivo)
 {
     /// <summary>Todo es PDF, salvo las miniaturas.</summary>
     public static string TipoDeContenido(string clave) =>
@@ -67,10 +65,12 @@ public record Almacenes(IAlmacen? Pendientes, IAlmacen? Publicados)
         if (!string.IsNullOrWhiteSpace(carpeta))
             return new(
                 new AlmacenCarpeta(Path.Combine(carpeta, "pendientes")),
-                new AlmacenCarpeta(Path.Combine(carpeta, "publicados")));
+                new AlmacenCarpeta(Path.Combine(carpeta, "publicados")),
+                new AlmacenCarpeta(Path.Combine(carpeta, "archivados")));
 
         return new(
             AlmacenAzure.Crear(seccion.GetSection("Azure")),
-            AlmacenS3.Crear(seccion.GetSection("R2")));
+            AlmacenS3.Crear(seccion.GetSection("R2")),
+            AlmacenDrive.Crear(seccion.GetSection("Drive")));
     }
 }

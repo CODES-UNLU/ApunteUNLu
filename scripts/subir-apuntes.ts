@@ -21,8 +21,8 @@ const MAXIMO_FOTOS = 40;
 const LARGO_TITULO = 120;
 const LARGO_CARPETA = 80;
 const TIPOS: readonly TipoMaterial[] = ['apuntes', 'parciales', 'finales'];
-/** De los 165 MB de salida por día del plan gratuito de la API, para dejarle lugar al sitio. */
-export const TOPE_DIARIO = 130 * MB;
+/** De los 165 MB de salida por día del plan gratuito de la API, para dejarle lugar al sitio y a lo que se mueve a Drive. */
+export const TOPE_DIARIO = 100 * MB;
 
 const ES_FOTO = /\.(jpe?g|png|webp)$/i;
 const ES_PDF = /\.pdf$/i;

@@ -25,12 +25,6 @@ public record AporteDto(
     Guid Id, string Carrera, string? Materia, string Estado, string? Titulo, string? MotivoRechazo,
     DateTimeOffset SubidoEn, DateTimeOffset? DecididoEn, bool AvisoVisto);
 
-/// <summary>Material archivado que alguien pidió. Lo ve la administración general, sin saber quién lo pidió.</summary>
-/// <param name="Archivo">Nombre con el que está guardado en el archivo.</param>
-public record PedidoArchivoDto(
-    Guid Id, string Archivo, string Carrera, string? Materia, string Titulo, int? Anio, int Paginas, long Tamano,
-    int Cantidad, DateTimeOffset PrimerPedido);
-
 /// <summary>Material que el usuario había pedido y ya se puede abrir completo.</summary>
 public record PedidoListoDto(Guid Id, string Titulo);
 

@@ -1,6 +1,6 @@
 ---
 // Revisión del material. La usan los miembros de los centros a cargo de cada carrera y los administradores generales,
-// que además ven quién decidió, pueden revertir y vuelven a subir lo archivado que alguien pidió. La API controla el permiso en cada pedido.
+// que además ven quién decidió y pueden revertir. La API controla el permiso en cada pedido.
 import Layout from '../layouts/Layout.astro';
 import Tarjeta from '../components/Tarjeta.astro';
 import TituloPagina from '../components/TituloPagina.astro';
@@ -24,7 +24,6 @@ const secundario =
 				<select class={campo}>
 					<option value="false">Pendientes</option>
 					<option value="true">Ya revisados</option>
-					<option value="pedidos" hidden disabled>Archivos pedidos</option>
 				</select>
 			</label>
 			<p id="estado-revision" role="status" class="mt-4 max-w-prose leading-relaxed">Cargando…</p>
@@ -104,37 +103,14 @@ const secundario =
 			</Tarjeta>
 		</li>
 	</template>
-
-	<template id="plantilla-pedido">
-		<li>
-			<Tarjeta>
-				<h2 data-titulo class="text-lg font-bold break-words"></h2>
-				<p data-detalle class={nota}></p>
-				<p class="mt-3 max-w-prose leading-relaxed">
-					Buscalo en Garage con este nombre: <code data-archivo class="break-all"></code>
-				</p>
-				<form class="mt-4 grid gap-4">
-					<label>
-						Archivo
-						<input type="file" name="archivo" required accept="application/pdf,.pdf" class={`${campo} py-2`} />
-						<span class={`mt-1 block ${nota}`}>Tiene que ser el mismo que se archivó, sin cambios.</span>
-					</label>
-					<div>
-						<button class={boton}>Volver a publicarlo completo</button>
-						<p data-resultado role="status" class="mt-2 empty:hidden"></p>
-					</div>
-				</form>
-			</Tarjeta>
-		</li>
-	</template>
 </Layout>
 
 <script>
-	import type { MaterialEnRevision, PedidoArchivo } from '@apunteunlu/shared';
+	import type { MaterialEnRevision } from '@apunteunlu/shared';
 	import { clonar, enviar, obtener } from '../scripts/api';
 	import { compararNatural, describirArchivo, direccionArchivo } from '../scripts/material';
 	import { crearMiniatura, guardarMiniatura } from '../scripts/miniatura';
-	import { esAdministrador, obtenerUsuario, puedeRevisar } from '../scripts/sesion';
+	import { obtenerUsuario, puedeRevisar } from '../scripts/sesion';
 
 	const estado = document.querySelector<HTMLElement>('#estado-revision')!;
 	const vista = document.querySelector<HTMLElement>('#elegir-vista')!;
@@ -174,13 +150,6 @@ const secundario =
 
 	const mostrarCantidad = () => {
 		const cantidad = listado.children.length;
-		if (selector.value === 'pedidos') {
-			estado.textContent =
-				cantidad === 0
-					? 'No hay archivos pedidos.'
-					: 'Alguien quiere abrir completo este material archivado. Primero, lo que más espera.';
-			return;
-		}
 		estado.textContent =
 			selector.value === 'true'
 				? cantidad === 0
@@ -314,41 +283,10 @@ const secundario =
 		return tarjeta;
 	}
 
-	function crearPedido(pedido: PedidoArchivo) {
-		const tarjeta = clonar<HTMLElement>(document.querySelector<HTMLTemplateElement>('#plantilla-pedido')!);
-		const formulario = tarjeta.querySelector('form')!;
-		tarjeta.querySelector('[data-titulo]')!.textContent = pedido.titulo;
-		tarjeta.querySelector('[data-detalle]')!.textContent = [
-			pedido.materia ?? pedido.carrera,
-			pedido.anio,
-			describirArchivo(pedido),
-			`${pedido.cantidad} ${pedido.cantidad === 1 ? 'pedido' : 'pedidos'} desde el ${fecha.format(new Date(pedido.primerPedido))}`,
-		]
-			.filter(Boolean)
-			.join(' · ');
-		tarjeta.querySelector('[data-archivo]')!.textContent = pedido.archivo;
-		formulario.addEventListener('submit', async (evento) => {
-			evento.preventDefault();
-			const boton = formulario.querySelector('button')!;
-			boton.disabled = true;
-			const { error } = await enviar('POST', `/api/material/${pedido.id}/devolver`, new FormData(formulario));
-			boton.disabled = false;
-			if (error) formulario.querySelector('[data-resultado]')!.textContent = error;
-			else {
-				tarjeta.remove();
-				mostrarCantidad();
-			}
-		});
-		return tarjeta;
-	}
-
 	async function listar() {
 		const decididos = selector.value;
 		try {
-			const tarjetas =
-				decididos === 'pedidos'
-					? (await obtener<PedidoArchivo[]>('/api/material/pedidos')).map(crearPedido)
-					: (await obtener<MaterialEnRevision[]>(`/api/material/revision?decididos=${decididos}`)).map(crear);
+			const tarjetas = (await obtener<MaterialEnRevision[]>(`/api/material/revision?decididos=${decididos}`)).map(crear);
 			if (decididos !== selector.value) return; // Se eligió otra vista mientras cargaba.
 			listado.replaceChildren(...tarjetas);
 			mostrarCantidad();
@@ -364,11 +302,6 @@ const secundario =
 		const usuario = await obtenerUsuario();
 		if (puedeRevisar(usuario)) {
 			vista.hidden = false;
-			if (esAdministrador(usuario)) {
-				const pedidos = selector.querySelector<HTMLOptionElement>('[value="pedidos"]')!;
-				pedidos.hidden = pedidos.disabled = false;
-				if (new URLSearchParams(location.search).get('ver') === 'pedidos') selector.value = 'pedidos';
-			}
 			await listar();
 		} else {
 			estado.textContent = 'Solo los miembros del centro de estudiantes a cargo de una carrera pueden revisar su material.';

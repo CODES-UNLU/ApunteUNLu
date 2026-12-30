@@ -71,7 +71,6 @@ const foco =
 	import type { Aporte, Invitacion, PedidoListo } from '@apunteunlu/shared';
 	import { clonar, enviar, obtener } from '../scripts/api';
 	import { direccionArchivo } from '../scripts/material';
-	import { obtenerUsuario } from '../scripts/sesion';
 
 	const estado = document.querySelector<HTMLElement>('#estado-notificaciones')!;
 	const plantilla = document.querySelector<HTMLTemplateElement>('#plantilla-invitacion')!;
@@ -83,17 +82,15 @@ const foco =
 	};
 	let pendientes = 0;
 	let avisos = 0;
-	/** Archivos que tiene que devolver la administración general. */
-	let pedidos = 0;
 
 	function mostrarCantidad() {
 		estado.textContent =
 			pendientes === 0
 				? 'No tenés notificaciones pendientes.'
 				: `Tenés ${pendientes} ${pendientes === 1 ? 'invitación' : 'invitaciones'} sin responder.`;
-		if (avisos + pedidos > 0)
+		if (avisos > 0)
 			estado.textContent = pendientes === 0 ? 'Hay novedades sobre el material.' : `${estado.textContent} También hay novedades sobre el material.`;
-		window.dispatchEvent(new CustomEvent('apuntes:notificaciones', { detail: pendientes + pedidos }));
+		window.dispatchEvent(new CustomEvent('apuntes:notificaciones', { detail: pendientes }));
 	}
 
 	function crearAviso(titulo: string, texto: string, enlace?: { texto: string; href: string; aparte?: boolean }) {
@@ -165,27 +162,16 @@ const foco =
 	}
 
 	try {
-		const [invitaciones, aportes, listos, usuario] = await Promise.all([
+		const [invitaciones, aportes, listos] = await Promise.all([
 			obtener<Invitacion[]>('/api/invitaciones'),
 			obtener<Aporte[]>('/api/material/mios'),
 			obtener<PedidoListo[]>('/api/material/pedidos/listos'),
-			obtenerUsuario(),
 		]);
 		const nuevos = aportes.filter((aporte) => !aporte.avisoVisto);
 		avisos = nuevos.length + listos.length;
-		pedidos = usuario?.pedidosDeArchivos ?? 0;
 		pendientes = invitaciones.length;
 		document.querySelector('#lista-notificaciones')!.replaceChildren(
 			...invitaciones.map(crearTarjeta),
-			...(pedidos > 0
-				? [
-						crearAviso(
-							pedidos === 1 ? 'Pidieron un archivo' : `Pidieron ${pedidos} archivos`,
-							'Es material archivado: para que se abra completo, hay que volver a subirlo.',
-							{ texto: 'Ver los pedidos', href: '/revision?ver=pedidos' },
-						),
-					]
-				: []),
 			...listos.map(({ id, titulo }) =>
 				crearAviso('Ya podés abrir el archivo que pediste', `«${titulo}» volvió a estar completo.`, {
 					texto: 'Abrir el archivo',

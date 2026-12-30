@@ -179,7 +179,7 @@ const esInicio = Astro.url.pathname === '/';
 		.then((usuario) => {
 			document.querySelector('#ingresar')?.toggleAttribute('hidden', !!usuario);
 			notificaciones.hidden = !usuario;
-			mostrarPendientes(usuario ? usuario.invitacionesPendientes + usuario.avisosMaterial + usuario.pedidosDeArchivos : 0);
+			mostrarPendientes(usuario ? usuario.invitacionesPendientes + usuario.avisosMaterial : 0);
 			cuenta.hidden = !usuario;
 			menu.querySelector('[data-email]')!.textContent = usuario?.email ?? '';
 		})

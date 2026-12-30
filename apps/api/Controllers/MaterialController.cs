@@ -295,7 +295,7 @@ public class MaterialController(
                 esAdministrador
                     ? m.Decisiones.OrderByDescending(d => d.Id).Select(d => d.Usuario!.Email).FirstOrDefault()
                     : null,
-                esAdministrador && ((m.Estado == EstadosMaterial.Aprobado && !m.EnArchivo)
+                esAdministrador && (m.Estado == EstadosMaterial.Aprobado
                     || (m.Estado == EstadosMaterial.Rechazado && m.DecididoEn > limite)),
                 m.EnPendientes || m.EnPublicados || m.EnArchivo,
                 m.Estado == EstadosMaterial.Aprobado && !m.TieneMiniatura && (m.EnPendientes || m.EnPublicados)))
@@ -482,8 +482,6 @@ public class MaterialController(
             return NotFound();
         if (material.Estado == EstadosMaterial.Pendiente)
             return Repetido("Este material ya está pendiente.");
-        if (material.EnArchivo)
-            return Repetido("Este material está archivado. Para revertirlo, primero volvé a subir su archivo.");
         if (material.Estado == EstadosMaterial.Rechazado
             && material.DecididoEn <= DateTimeOffset.UtcNow - TareasMaterial.PlazoRechazados)
             return Repetido("Pasó el plazo para revertir el rechazo y el archivo se borra.");
@@ -516,6 +514,7 @@ public class MaterialController(
         {
             // Ya lo había pedido.
         }
+        tareas.Avisar();
         return NoContent();
     }
 
@@ -526,59 +525,6 @@ public class MaterialController(
             .OrderBy(p => p.Fecha)
             .Select(p => new PedidoListoDto(p.MaterialId, p.Material.Titulo!))
             .ToListAsync(cancellationToken);
-
-    /// <summary>Material archivado que alguien pidió, primero lo que más espera.</summary>
-    [Authorize(Roles = Roles.Administrador)]
-    [HttpGet("pedidos")]
-    public Task<List<PedidoArchivoDto>> ListarPedidos(CancellationToken cancellationToken) =>
-        dbContext.MaterialesPedidos
-            .OrderBy(m => m.Pedidos.Min(p => p.Fecha))
-            .Take(PorPagina)
-            .Select(m => new PedidoArchivoDto(
-                m.Id, TareasMaterial.Clave(m.Id), m.Carrera.Corto,
-                dbContext.MateriasPlanes
-                    .Where(x => x.CarreraId == m.CarreraId && x.PlanNumero == m.PlanNumero && x.Codigo == m.MateriaCodigo)
-                    .Select(x => x.Nombre).FirstOrDefault(),
-                m.Titulo!, m.Anio, m.Paginas, m.Tamano, m.Pedidos.Count, m.Pedidos.Min(p => p.Fecha)))
-            .ToListAsync(cancellationToken);
-
-    /// <summary>
-    /// Vuelve a publicar completo un material archivado. La API no llega al archivo: lo sube la administración, y tiene
-    /// que ser el mismo, byte por byte, así que ya está limpio y revisado.
-    /// </summary>
-    [Authorize(Roles = Roles.Administrador)]
-    [HttpPost("{id:guid}/devolver")]
-    [RequestSizeLimit(MaximoPedido)]
-    [RequestFormLimits(MultipartBodyLengthLimit = MaximoPedido)]
-    public async Task<IActionResult> Devolver(Guid id, IFormFile archivo, CancellationToken cancellationToken)
-    {
-        if (!almacenes.Listos)
-            return Problem("Falta configurar los almacenamientos.", statusCode: StatusCodes.Status503ServiceUnavailable);
-        var material = await dbContext.Materiales.AsNoTracking()
-            .SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
-        if (material is null)
-            return NotFound();
-        if (!material.EnArchivo || material.EnPublicados)
-            return Repetido("Este material no está archivado.");
-
-        using var memoria = new MemoryStream((int)archivo.Length);
-        await archivo.CopyToAsync(memoria, cancellationToken);
-        if (CalcularHash([memoria.ToArray()]) != material.HashArchivo)
-            return Invalido($"Ese no es el archivo que se había publicado. Buscá {TareasMaterial.Clave(id)}.");
-
-        if (await ControlarLugar(material, cancellationToken) is { } sinLugar)
-            return sinLugar;
-
-        memoria.Position = 0;
-        await almacenes.Publicados!.GuardarAsync(TareasMaterial.Clave(id), memoria, cancellationToken);
-        await dbContext.Materiales
-            .Where(m => m.Id == id)
-            .ExecuteUpdateAsync(m => m
-                .SetProperty(x => x.EnPublicados, true)
-                .SetProperty(x => x.UltimaLectura, DateTimeOffset.UtcNow), cancellationToken);
-        tareas.Avisar();
-        return NoContent();
-    }
 
     /// <summary>
     /// Lleva al PDF, o a su primera página si está archivado. Lo aprobado lo lee cualquiera con sesión; el resto, solo
@@ -598,7 +544,7 @@ public class MaterialController(
         if (!publicado && !await PuedeRevisar(material.CarreraId, cancellationToken))
             return NotFound();
 
-        var archivado = material.EnArchivo && !material.EnPublicados;
+        var archivado = TareasMaterial.SoloMuestra(material);
         if (await tareas.UbicarAsync(material, cancellationToken) is not { } lugar)
             return Problem(
                 "No pudimos abrir el archivo. Probá de nuevo más tarde.",

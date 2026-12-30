@@ -21,13 +21,6 @@ public class AlmacenCarpeta(string carpeta) : IAlmacen
             ? new DirectoryInfo(carpeta).EnumerateFiles("*", SearchOption.AllDirectories).Sum(a => a.Length)
             : 0);
 
-    public Task CopiarAsync(string clave, string destino, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Ruta(destino))!);
-        File.Copy(Ruta(clave), Ruta(destino), overwrite: true);
-        return Task.CompletedTask;
-    }
-
     /// <summary>No hay enlaces: el archivo lo entrega la API.</summary>
     public Task<string?> CrearEnlaceAsync(string clave, string disposicion, TimeSpan plazo) =>
         Task.FromResult<string?>(null);

@@ -20,13 +20,13 @@ Quien revisa y quien lee no ven quién subió el material.
 | :--- | :--- |
 | **Azure Blob Storage** | Lo pendiente, y lo rechazado durante 30 días |
 | **Cloudflare R2** | Lo aprobado, sus miniaturas y la primera página de lo archivado |
-| **Garage** (S3 en un servidor propio) | Lo archivado: lo aprobado que nadie abre hace un año |
+| **Google Drive** (cuenta personal de quien mantiene el proyecto) | Lo archivado: lo aprobado que nadie abre hace 3 meses (90 días) |
 
 - Los tres son privados. La API controla la sesión y el permiso, y lleva a un **enlace directo a R2 o a Azure Blob Storage que vence a los 5 minutos**. Así, leer y revisar no gasta la salida de datos de la API. Hasta que vence, quien tenga el enlace puede abrir ese archivo sin sesión.
 - Para crear los enlaces, la cadena de conexión de Azure tiene que incluir la clave de la cuenta (`AccountKey`).
 - Decidir solo cambia la base. `TareasMaterial` mueve los archivos en segundo plano, enseguida y cada 10 minutos, y reintenta lo que falla.
 - Antes de borrar una copia comprueba que exista otra del mismo tamaño. La excepción es lo rechazado que cumplió 30 días: se borra, también su título, y queda solo el registro con el motivo.
-- Cada archivo aprobado está **en un solo lugar: no hay respaldo**. Si R2 o Garage pierden datos, esos archivos se pierden.
+- Cada archivo aprobado está **en un solo lugar: no hay respaldo**. Si R2 pierde datos, o se cierra o se llena la cuenta de Drive, esos archivos se pierden.
 
 ### Miniaturas
 
@@ -57,55 +57,30 @@ El listado de cada materia muestra cuántas veces se abrió cada archivo.
 
 ### Archivado
 
-**La API nunca se conecta a Garage**: así el servidor propio no necesita un túnel ni atender lecturas. Solo baja de R2 lo que se archiva.
+Lo hace la API sola (`TareasMaterial` y `AlmacenDrive`), sin que nadie tenga que mover archivos:
 
-1. Si nadie abre un archivo durante un año, la API lo pasa a la carpeta `archivar/` del bucket de R2 y deja en `muestras/` un PDF con la primera página. El año se cuenta desde la última vez que se abrió o, si nunca se abrió, desde que se aprobó.
-2. El servidor propio lo mueve a Garage con una tarea diaria (ver más abajo).
-3. En la materia se sigue viendo, pero solo se abre la primera página. Quien quiera el resto toca **Pedir el archivo completo**.
-4. El rol `administrador` ve los pedidos en `/notificaciones` y en `/revision`, con el nombre del archivo. Lo busca en Garage y lo vuelve a subir ahí. La API comprueba con el SHA-256 que sea el mismo, lo publica completo y le avisa a quienes lo pidieron. El año empieza de nuevo.
+1. Si nadie abre un archivo durante 90 días, lo sube a la carpeta `Apuntes archivados` de Google Drive, comprueba con el SHA-256 que llegó igual y recién ahí lo borra de R2. En `muestras/`, en R2, queda un PDF con la primera página. El plazo se cuenta desde la última vez que se abrió o, si nunca se abrió, desde que se aprobó.
+2. En la materia se sigue viendo, pero solo se abre la primera página. Quien quiera el resto toca **Pedir el archivo completo**.
+3. La API lo trae de Drive, comprueba que sea el mismo, lo vuelve a publicar, borra la copia de Drive y le avisa en `/notificaciones` a quien lo pidió. Casi siempre tarda unos minutos. El plazo empieza de nuevo.
+4. Si se revierte la aprobación, vuelve a los pendientes y también se borra de Drive.
 
-No se archiva lo que tiene una sola página, porque la muestra sería el archivo entero, ni lo que pesa más de 25 MB, porque no se podría volver a subir. Para revertir algo archivado, primero hay que volver a subirlo.
+No se archiva lo que tiene una sola página, porque la muestra sería el archivo entero, ni lo que pesa más de 25 MB.
 
-#### Tarea del servidor propio
+- **Tope por día:** mover un archivo gasta la salida de datos de la API. Entre archivar y recuperar se mueven hasta 50 MB por día, y archivar solo usa 30 MB, para que quede lugar para los pedidos. Lo que no entra sigue al otro día.
+- **Si algo falla**, el archivo se queda donde está y se reintenta al otro día. El motivo queda en los registros de la API: si dice `invalid_grant`, hay que volver a autorizar.
+- **Sin Drive configurado** no se archiva nada y todo queda en R2.
+- **No mover a la papelera ni compartir con un enlace público** la carpeta de Drive: el material se lee solo con sesión en el sitio.
 
-Usa [rclone](https://rclone.org/s3/), con dos destinos en `rclone.conf`:
+#### Autorizar Google Drive
 
-```ini
-[r2]
-type = s3
-provider = Cloudflare
-access_key_id = ...
-secret_access_key = ...
-region = auto
-endpoint = https://<cuenta>.r2.cloudflarestorage.com
-no_check_bucket = true
+Se hace una sola vez. El permiso es `drive.file`: la API solo ve los archivos que creó ella, no el resto de la cuenta.
 
-[garage]
-type = s3
-provider = Other
-access_key_id = ...
-secret_access_key = ...
-region = garage
-endpoint = http://localhost:3900
-force_path_style = true
-no_check_bucket = true
-```
+1. En [Google Cloud](https://console.cloud.google.com/), en el mismo proyecto del ingreso con Google, activar la **Google Drive API**.
+2. En *Google Auth Platform* → *Acceso a los datos*, agregar el permiso `https://www.googleapis.com/auth/drive.file`. En *Público*, comprobar que la aplicación esté **en producción**: si está en pruebas, el permiso vence a los 7 días.
+3. En *Clientes*, crear uno de tipo **App de escritorio**.
+4. En la terminal propia, nunca en el chat de una IA: `bun scripts/autorizar-drive.ts`. Pide el ID y el secreto, y muestra las tres variables para cargar en Azure.
 
-Una vez por día, con cron. De a uno, para no cargar el servidor. `move` borra de R2 cada archivo recién cuando terminó de copiarlo:
-
-```sh
-rclone move r2:<bucket>/archivar garage:<bucket-de-garage> --transfers 1 --checkers 1
-```
-
-Para responder un pedido:
-
-```sh
-rclone copy garage:<bucket-de-garage>/<archivo>.pdf .
-# Después de volver a subirlo desde /revision:
-rclone deletefile garage:<bucket-de-garage>/<archivo>.pdf
-```
-
-El último paso importa: si después se rechaza, la API no puede borrar la copia de Garage. Si todavía no está en Garage, sigue en `archivar/`, en R2.
+Google anula el permiso si pasa 6 meses sin usarse, así que la API lo usa al arrancar y una vez por día. Se puede quitar en cualquier momento desde [la cuenta de Google](https://myaccount.google.com/connections). **No borrar ni cambiar el cliente**: con otro, la API puede dejar de ver lo ya archivado.
 
 ### Configuración
 
@@ -117,13 +92,14 @@ En desarrollo se usa la carpeta `apps/api/almacen-local` (`Almacenamiento:Carpet
 | `Almacenamiento__Azure__Contenedor` | `pendientes` por defecto. Hay que crearlo, privado |
 | `Almacenamiento__R2__Url` | `https://<cuenta>.r2.cloudflarestorage.com` |
 | `Almacenamiento__R2__Bucket`, `__AccessKey`, `__SecretKey` | Del bucket de R2, sin acceso público |
+| `Almacenamiento__Drive__ClientId`, `__ClientSecret`, `__RefreshToken` | Los que muestra `scripts/autorizar-drive.ts` |
 
-Sin Azure o R2, el sitio funciona pero no deja subir. Garage no se configura en la API.
+Sin Azure o R2, el sitio funciona pero no deja subir. Sin Drive, no se archiva.
 
 La API está en el plan gratuito de Azure App Service (F1), que tiene dos límites a tener en cuenta:
 
 - **Se duerme sin uso**, porque no tiene Always On. La tarea corre dentro de la API, así que los plazos se cumplen recién cuando alguien entra al sitio.
-- **165 MB de salida.** Abrir un PDF no los gasta, porque va directo desde el almacenamiento. Subirlo sí: la API lo copia una vez a Azure Blob Storage y, si se aprueba, otra a R2. Un archivo de 5 MB aprobado gasta unos 10 MB.
+- **165 MB de salida.** Abrir un PDF no los gasta, porque va directo desde el almacenamiento. Subirlo sí: la API lo copia una vez a Azure Blob Storage y, si se aprueba, otra a R2. Un archivo de 5 MB aprobado gasta unos 10 MB. Archivarlo o recuperarlo suma otros 5 MB cada vez.
 
 ## Subir una carpeta con Claude Code
 
@@ -133,7 +109,7 @@ Para quien revisa una carrera y tiene mucho material junto. La skill `/subir-apu
 - **Sesión:** se guarda una vez con `bun scripts/subir-apuntes.ts sesion`, en la terminal propia y nunca en el chat. Copia la cookie del navegador en `~/.config/apuntes/sesion`. **Quien tenga ese archivo puede hacer todo lo que hace tu cuenta**: no compartirlo y borrarlo si no se usa más.
 - **El OK vale para lo que se mostró:** la tabla da un código que deja de servir si cambia el lote o algún archivo.
 - **Se puede cortar:** el avance queda en `apuntes-lote.json`, dentro de la carpeta. El mismo comando sigue desde ahí.
-- **Salida de la API:** frena a los 130 MB por día, para dejarle lugar al sitio. Cuenta solo lo que se subió desde esa computadora.
+- **Salida de la API:** frena a los 100 MB por día, para dejarle lugar al sitio y a lo que se mueve a Drive. Cuenta solo lo que se subió desde esa computadora.
 - **Privacidad:** el contenido de los archivos le llega al proveedor de la IA. Usarla solo con archivos propios, nunca con lo pendiente que subieron otras personas.
 - Solo PDF y fotos. Necesita `poppler` (`pdfinfo`, `pdftotext` y `pdftoppm`).
 
