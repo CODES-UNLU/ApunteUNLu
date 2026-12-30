@@ -108,7 +108,7 @@ const esInicio = Astro.url.pathname === '/';
 				popover
 				class="fixed inset-auto top-16 right-2 mt-1 w-64 max-w-[calc(100vw-1rem)] rounded-md border border-neutral-200 bg-white py-1 text-neutral-900 shadow-lg dark:border-neutral-700 dark:bg-noche-superficie dark:text-neutral-200"
 			>
-				<p class="border-b border-neutral-200 px-4 py-2 text-sm break-words text-neutral-600 dark:border-neutral-700 dark:text-neutral-400">
+				<p class="has-[strong:empty]:hidden border-b border-neutral-200 px-4 py-2 text-sm break-words text-neutral-600 dark:border-neutral-700 dark:text-neutral-400">
 					Entraste como <strong data-email></strong>
 				</p>
 				<button
@@ -133,6 +133,14 @@ const esInicio = Astro.url.pathname === '/';
 		</div>
 	</div>
 </header>
+
+<!-- En línea, para que la campana y la cuenta aparezcan al dibujar la página si la sesión ya se comprobó -->
+<script is:inline>
+	try {
+		if (sessionStorage.getItem('con_sesion') === '1')
+			for (const elemento of document.querySelectorAll('#ir-a-notificaciones, #mi-cuenta')) elemento.hidden = false;
+	} catch {}
+</script>
 
 <script>
 	import { obtenerUsuario } from '../scripts/sesion';
