@@ -86,9 +86,6 @@ public class AlmacenS3(IAmazonS3 cliente, string bucket) : IAlmacen
         }
     }
 
-    public Task CopiarAsync(string clave, string destino, CancellationToken cancellationToken) =>
-        cliente.CopyObjectAsync(bucket, clave, bucket, destino, cancellationToken);
-
     public async Task<string?> CrearEnlaceAsync(string clave, string disposicion, TimeSpan plazo)
     {
         var pedido = new GetPreSignedUrlRequest

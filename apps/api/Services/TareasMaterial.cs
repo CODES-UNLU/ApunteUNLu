@@ -1,4 +1,5 @@
 using Api.Controllers;
+using System.Security.Cryptography;
 using Api.Data;
 using Api.Models;
 using Api.Services.Almacenamiento;
@@ -19,15 +20,25 @@ public class TareasMaterial(
     public static readonly TimeSpan PlazoRechazados = TimeSpan.FromDays(30);
 
     /// <summary>Si nadie lo abre en este tiempo, el archivo se archiva y en el sitio queda la primera página.</summary>
-    public static readonly TimeSpan PlazoSinLecturas = TimeSpan.FromDays(365);
+    public static readonly TimeSpan PlazoSinLecturas = TimeSpan.FromDays(90);
 
     /// <summary>R2 regala 10 GB y cobra lo que se pase, sin forma de cortarlo desde Cloudflare. Queda un margen.</summary>
     public const long TopePublicados = 9_500_000_000;
+
+    /// <summary>
+    /// Lo que se mueve por día entre R2 y Google Drive, porque pasa por la API, que tiene 165 MB de salida por día.
+    /// Archivar usa hasta <see cref="TopeArchivar"/>; el resto queda para lo que alguien pidió.
+    /// </summary>
+    public const long TopeMover = 50_000_000;
+    public const long TopeArchivar = 30_000_000;
+
+    private static readonly TimeSpan PlazoMover = TimeSpan.FromDays(1);
 
     private static readonly TimeSpan Intervalo = TimeSpan.FromMinutes(10);
     private const int PorVuelta = 200;
 
     private readonly SemaphoreSlim aviso = new(0, 1);
+    private DateTimeOffset proximoControl;
 
     /// <summary>Pide una vuelta ahora, sin esperar el intervalo.</summary>
     public void Avisar()
@@ -55,8 +66,13 @@ public class TareasMaterial(
             try
             {
                 await OrdenarAsync(cancellationToken);
+                if (almacenes.Archivo is { } archivo)
+                {
+                    await MantenerPermiso(archivo, cancellationToken);
+                    await MoverAsync(cancellationToken);
+                }
             }
-            catch (Exception error) when (error is not OperationCanceledException)
+            catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 logger.LogError(error, "Falló la tarea de archivos. Se reintenta en la próxima vuelta.");
             }
@@ -79,11 +95,8 @@ public class TareasMaterial(
                 (m.Estado == EstadosMaterial.Aprobado && (
                     m.EnPendientes
                     || (!m.EnPublicados && !m.EnArchivo)
-                    || (m.EnPublicados && m.EnArchivo)
-                    // Con una sola página, la muestra sería el archivo entero. Y uno más grande no se podría devolver.
-                    || (m.EnPublicados && m.UltimaLectura < sinLecturas
-                        && m.Paginas > 1 && m.Tamano <= MaterialController.MaximoBytes)))
-                || (m.Estado != EstadosMaterial.Aprobado && (m.EnPublicados || m.TieneMiniatura))
+                    || (m.EnPublicados && m.EnArchivo)))
+                || (m.Estado != EstadosMaterial.Aprobado && (m.EnPublicados || m.EnArchivo || m.TieneMiniatura))
                 || (m.Estado == EstadosMaterial.Rechazado && m.DecididoEn < vencidos
                     && (m.EnPendientes || m.HashOriginal != null)))
             // Al azar, para que unos pocos que fallan siempre no frenen al resto.
@@ -105,9 +118,80 @@ public class TareasMaterial(
                 else
                     await UbicarSinPublicar(dbContext, material, cancellationToken);
             }
-            catch (Exception error) when (error is not OperationCanceledException)
+            catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 logger.LogError(error, "No se pudo ordenar el archivo {Id}. Se reintenta en la próxima vuelta.", material.Id);
+            }
+        }
+    }
+
+    /// <summary>Google anula el permiso si pasa 6 meses sin usarse, y puede no haber nada para mover en ese tiempo.</summary>
+    private async Task MantenerPermiso(IAlmacen archivo, CancellationToken cancellationToken)
+    {
+        if (DateTimeOffset.UtcNow < proximoControl)
+            return;
+        proximoControl = DateTimeOffset.UtcNow.AddDays(1);
+        try
+        {
+            await archivo.ObtenerTamanoAsync("control", cancellationToken);
+        }
+        catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(error, "No funciona el acceso a Google Drive: no se archiva ni se recupera nada.");
+        }
+    }
+
+    /// <summary>Trae de Google Drive lo que alguien pidió y después archiva lo que nadie abre, sin pasar el tope del día.</summary>
+    private async Task MoverAsync(CancellationToken cancellationToken)
+    {
+        using var alcance = alcances.CreateScope();
+        var dbContext = alcance.ServiceProvider.GetRequiredService<AppDbContext>();
+        var ahora = DateTimeOffset.UtcNow;
+        var sinLecturas = ahora - PlazoSinLecturas;
+        var desde = ahora - PlazoMover;
+
+        var movido = await dbContext.Materiales
+            .Where(m => m.MovidoEn >= desde)
+            .SumAsync(m => m.Tamano, cancellationToken);
+
+        var pedidos = await dbContext.MaterialesPedidos
+            .AsNoTracking()
+            .Where(m => m.MovidoEn == null || m.MovidoEn < desde)
+            .OrderBy(m => m.Pedidos.Min(p => p.Fecha))
+            .Take(PorVuelta)
+            .ToListAsync(cancellationToken);
+        await MoverHasta(TopeMover, pedidos, material => Recuperar(dbContext, material, cancellationToken));
+
+        var olvidados = await dbContext.Materiales
+            .AsNoTracking()
+            // Con una sola página, la muestra sería el archivo entero.
+            .Where(m => m.Estado == EstadosMaterial.Aprobado && m.EnPublicados && !m.EnArchivo && !m.EnPendientes
+                && m.UltimaLectura < sinLecturas && m.Paginas > 1 && m.Tamano <= MaterialController.MaximoBytes
+                && (m.MovidoEn == null || m.MovidoEn < desde))
+            .OrderBy(m => m.UltimaLectura)
+            .Take(PorVuelta)
+            .ToListAsync(cancellationToken);
+        await MoverHasta(TopeArchivar, olvidados, material => Archivar(dbContext, material, sinLecturas, cancellationToken));
+
+        async Task MoverHasta(long tope, List<Material> materiales, Func<Material, Task> mover)
+        {
+            foreach (var material in materiales)
+            {
+                if (movido + material.Tamano > tope)
+                    return;
+                try
+                {
+                    // Antes de mover: si falla, igual pudo gastar salida, y se reintenta recién al otro día.
+                    await dbContext.Materiales
+                        .Where(m => m.Id == material.Id)
+                        .ExecuteUpdateAsync(m => m.SetProperty(x => x.MovidoEn, DateTimeOffset.UtcNow), cancellationToken);
+                    movido += material.Tamano;
+                    await mover(material);
+                }
+                catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    logger.LogError(error, "No se pudo mover el archivo {Id} desde o hacia Google Drive. Se reintenta mañana.", material.Id);
+                }
             }
         }
     }
@@ -115,53 +199,83 @@ public class TareasMaterial(
     private async Task UbicarAprobado(
         AppDbContext dbContext, Material material, DateTimeOffset sinLecturas, CancellationToken cancellationToken)
     {
-        if (!material.EnPublicados && !material.EnArchivo)
+        // Lo archivado que se revirtió y se volvió a aprobar todavía puede estar en los pendientes.
+        if (!material.EnPublicados && (!material.EnArchivo || material.EnPendientes))
             await Copiar(dbContext, material, almacenes.Publicados!, cancellationToken);
         if (material.EnPendientes)
             await Quitar(dbContext, material, almacenes.Pendientes!, almacenes.Publicados!, cancellationToken);
 
-        if (material.EnPublicados && material.UltimaLectura < sinLecturas)
-            await Archivar(dbContext, material, sinLecturas, cancellationToken);
-        else if (material.EnPublicados && material.EnArchivo)
-            await QuitarDelArchivo(dbContext, material, cancellationToken);
+        if (!material.EnPublicados || !material.EnArchivo)
+            return;
+        // Está en los dos: se cortó al archivar, o ya volvió a los publicados.
+        if (material.UltimaLectura < sinLecturas)
+            await QuitarArchivado(dbContext, material, cancellationToken);
+        else
+            await QuitarDelArchivo(dbContext, material, almacenes.Publicados!, cancellationToken);
     }
 
-    /// <summary>
-    /// Deja el archivo en la carpeta <c>archivar</c> de R2, donde lo busca el servidor propio, y publica solo la
-    /// primera página.
-    /// </summary>
+    /// <summary>Guarda el archivo completo en Google Drive y deja publicada solo la primera página.</summary>
     private async Task Archivar(
         AppDbContext dbContext, Material material, DateTimeOffset sinLecturas, CancellationToken cancellationToken)
     {
-        var publicados = almacenes.Publicados!;
-        if (!material.EnArchivo)
-        {
-            using var archivo = await LeerAsync(material, cancellationToken);
-            var muestra = await limpiador.ObtenerPrimeraPaginaAsync(archivo.ToArray(), cancellationToken);
-            await publicados.GuardarAsync(ClaveMuestra(material.Id), new MemoryStream(muestra), cancellationToken);
-            await publicados.CopiarAsync(Clave(material.Id), ClaveArchivar(material.Id), cancellationToken);
-            if (await publicados.ObtenerTamanoAsync(ClaveArchivar(material.Id), cancellationToken) != material.Tamano)
-                throw new InvalidOperationException("No se pudo comprobar la copia para archivar.");
+        using var copia = await LeerAsync(material, cancellationToken);
+        var muestra = await limpiador.ObtenerPrimeraPaginaAsync(copia.ToArray(), cancellationToken);
+        await almacenes.Publicados!.GuardarAsync(ClaveMuestra(material.Id), new MemoryStream(muestra), cancellationToken);
+        await almacenes.Archivo!.GuardarAsync(Clave(material.Id), copia, cancellationToken);
 
-            // Pudo cambiar mientras se copiaba: si alguien lo abrió o lo revirtió, ya no se archiva.
-            var marcados = await dbContext.Materiales
-                .Where(m => m.Id == material.Id && m.Estado == EstadosMaterial.Aprobado && m.UltimaLectura < sinLecturas)
-                .ExecuteUpdateAsync(m => m.SetProperty(x => x.EnArchivo, true), cancellationToken);
-            if (marcados == 0)
-            {
-                await QuitarDelArchivo(dbContext, material, cancellationToken);
-                return;
-            }
-        }
-        await publicados.BorrarAsync(Clave(material.Id), cancellationToken);
-        await Marcar(dbContext, material, publicados, false, cancellationToken);
+        // Pudo cambiar mientras se copiaba: si alguien lo abrió o lo revirtió, ya no se archiva.
+        var marcados = await dbContext.Materiales
+            .Where(m => m.Id == material.Id && m.Estado == EstadosMaterial.Aprobado && m.UltimaLectura < sinLecturas)
+            .ExecuteUpdateAsync(m => m.SetProperty(x => x.EnArchivo, true), cancellationToken);
+        if (marcados == 0)
+            await QuitarDelArchivo(dbContext, material, almacenes.Publicados!, cancellationToken);
+        else
+            await QuitarArchivado(dbContext, material, cancellationToken);
     }
 
-    /// <summary>El archivo completo volvió a los publicados: la muestra y la copia para archivar sobran.</summary>
-    private async Task QuitarDelArchivo(AppDbContext dbContext, Material material, CancellationToken cancellationToken)
+    /// <summary>Lo borra de los publicados, si la copia de Google Drive está completa.</summary>
+    private async Task QuitarArchivado(AppDbContext dbContext, Material material, CancellationToken cancellationToken)
     {
+        if (almacenes.Archivo is not { } archivo)
+            return;
+        if (await archivo.ObtenerTamanoAsync(Clave(material.Id), cancellationToken) != material.Tamano)
+        {
+            await dbContext.Materiales
+                .Where(m => m.Id == material.Id)
+                .ExecuteUpdateAsync(m => m.SetProperty(x => x.EnArchivo, false), cancellationToken);
+            throw new InvalidOperationException("Falta la copia de Google Drive.");
+        }
+        await almacenes.Publicados!.BorrarAsync(Clave(material.Id), cancellationToken);
+        await Marcar(dbContext, material, almacenes.Publicados, false, cancellationToken);
+    }
+
+    /// <summary>Vuelve a publicar completo lo que alguien pidió. El plazo para archivarlo empieza de nuevo.</summary>
+    private async Task Recuperar(AppDbContext dbContext, Material material, CancellationToken cancellationToken)
+    {
+        if (!await HayLugarAsync(dbContext, material.Tamano, cancellationToken))
+            throw new InvalidOperationException("No queda lugar en los publicados.");
+        using var copia = await LeerAsync(material, cancellationToken);
+        await almacenes.Publicados!.GuardarAsync(Clave(material.Id), copia, cancellationToken);
+        await dbContext.Materiales
+            .Where(m => m.Id == material.Id)
+            .ExecuteUpdateAsync(m => m
+                .SetProperty(x => x.EnPublicados, true)
+                .SetProperty(x => x.UltimaLectura, DateTimeOffset.UtcNow), cancellationToken);
+        await QuitarDelArchivo(dbContext, material, almacenes.Publicados!, cancellationToken);
+    }
+
+    /// <summary>Borra la muestra y la copia de Google Drive.</summary>
+    /// <param name="otraCopia">Dónde tiene que estar el archivo completo. Vacío si se borra del todo.</param>
+    private async Task QuitarDelArchivo(
+        AppDbContext dbContext, Material material, IAlmacen? otraCopia, CancellationToken cancellationToken)
+    {
+        if (otraCopia is not null
+            && await otraCopia.ObtenerTamanoAsync(Clave(material.Id), cancellationToken) != material.Tamano)
+            throw new InvalidOperationException("Falta la otra copia del archivo.");
+        if (almacenes.Archivo is not { } archivo)
+            throw new InvalidOperationException("Falta configurar Google Drive para borrar la copia archivada.");
         await almacenes.Publicados!.BorrarAsync(ClaveMuestra(material.Id), cancellationToken);
-        await almacenes.Publicados.BorrarAsync(ClaveArchivar(material.Id), cancellationToken);
+        await archivo.BorrarAsync(Clave(material.Id), cancellationToken);
         await dbContext.Materiales
             .Where(m => m.Id == material.Id)
             .ExecuteUpdateAsync(m => m.SetProperty(x => x.EnArchivo, false), cancellationToken);
@@ -183,6 +297,8 @@ public class TareasMaterial(
             await Copiar(dbContext, material, almacenes.Pendientes!, cancellationToken);
         if (material.EnPublicados)
             await Quitar(dbContext, material, almacenes.Publicados!, almacenes.Pendientes!, cancellationToken);
+        if (material.EnArchivo)
+            await QuitarDelArchivo(dbContext, material, almacenes.Pendientes!, cancellationToken);
     }
 
     /// <summary>
@@ -191,6 +307,8 @@ public class TareasMaterial(
     /// </summary>
     private async Task BorrarRechazado(AppDbContext dbContext, Material material, CancellationToken cancellationToken)
     {
+        if (material.EnArchivo)
+            await QuitarDelArchivo(dbContext, material, null, cancellationToken);
         foreach (var almacen in new[] { almacenes.Pendientes, almacenes.Publicados })
             if (almacen is not null)
                 await almacen.BorrarAsync(Clave(material.Id), cancellationToken);
@@ -222,6 +340,8 @@ public class TareasMaterial(
         await origen.CopyToAsync(copia, cancellationToken);
         if (copia.Length != material.Tamano)
             throw new InvalidOperationException("El archivo está incompleto.");
+        if (material.HashArchivo is { } hash && Convert.ToHexStringLower(SHA256.HashData(copia.ToArray())) != hash)
+            throw new InvalidOperationException("El archivo no es el que se había guardado.");
         copia.Position = 0;
         return copia;
     }
@@ -257,7 +377,7 @@ public class TareasMaterial(
 
     /// <summary>
     /// Indica si entra un archivo más en los publicados. Mide lo que hay de verdad en el almacenamiento, así cuenta
-    /// también las muestras y lo que espera que se lo lleve el servidor propio.
+    /// también las muestras y las miniaturas.
     /// </summary>
     public async Task<bool> HayLugarAsync(AppDbContext dbContext, long tamano, CancellationToken cancellationToken)
     {
@@ -276,8 +396,9 @@ public class TareasMaterial(
     /// <summary>Imagen de la primera página, para los listados.</summary>
     public static string ClaveMiniatura(Guid id) => $"miniaturas/{id:N}.jpg";
 
-    /// <summary>De esta carpeta se lo lleva el servidor propio. Ver <c>docs/subida-de-material.md</c>.</summary>
-    private static string ClaveArchivar(Guid id) => $"archivar/{id:N}.pdf";
+    /// <summary>El archivo completo está solo en Google Drive, así que en el sitio se abre la primera página.</summary>
+    public static bool SoloMuestra(Material material) =>
+        material is { EnArchivo: true, EnPublicados: false, EnPendientes: false };
 
     /// <summary>
     /// Dónde está lo que se puede leer de un material: el archivo o, si está archivado, su primera página.
@@ -285,7 +406,7 @@ public class TareasMaterial(
     /// </summary>
     public async Task<(IAlmacen Almacen, string Clave)?> UbicarAsync(Material material, CancellationToken cancellationToken)
     {
-        (IAlmacen? Almacen, string Clave)[] lugares = material.EnArchivo && !material.EnPublicados
+        (IAlmacen? Almacen, string Clave)[] lugares = SoloMuestra(material)
             ? [(almacenes.Publicados, ClaveMuestra(material.Id))]
             : [
                 (material.EnPublicados ? almacenes.Publicados : null, Clave(material.Id)),
@@ -315,6 +436,7 @@ public class TareasMaterial(
         {
             material.EnPublicados ? almacenes.Publicados : null,
             material.EnPendientes ? almacenes.Pendientes : null,
+            material.EnArchivo ? almacenes.Archivo : null,
         };
         foreach (var almacen in lugares)
         {

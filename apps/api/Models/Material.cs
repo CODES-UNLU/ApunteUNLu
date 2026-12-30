@@ -54,9 +54,14 @@ public class Material
     public bool EnPublicados { get; set; }
 
     /// <summary>
-    /// Se entregó al archivo. Si además no está en publicados, la API no lo puede abrir: queda la primera página.
+    /// Está completo en Google Drive. Si además no está en publicados, en el sitio se abre solo la primera página.
     /// </summary>
     public bool EnArchivo { get; set; }
+
+    /// <summary>
+    /// Última vez que se intentó mandar al archivo o traer de ahí. Limita cuánto se mueve por día y cada cuánto se reintenta.
+    /// </summary>
+    public DateTimeOffset? MovidoEn { get; set; }
 
     /// <summary>
     /// Hay una imagen de la primera página en los publicados. La arma el navegador de quien aprueba, así que puede faltar.

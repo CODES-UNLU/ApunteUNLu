@@ -18,8 +18,6 @@ export interface UsuarioActual {
   invitacionesPendientes: number;
   /** Decisiones sobre lo que subió y archivos que pidió, que todavía no vio. */
   avisosMaterial: number;
-  /** Materiales archivados que alguien pidió. Sólo para la administración general. */
-  pedidosDeArchivos: number;
 }
 
 export type Cargo = 'presidencia' | 'vicepresidencia' | 'miembro';
@@ -159,22 +157,6 @@ export interface MaterialPublicado {
   visitas: number;
   /** Enlace que vence a la imagen de la primera página. `null` si no tiene. */
   miniatura: string | null;
-}
-
-/** Respuesta de `GET /api/material/pedidos` (`PedidoArchivoDto`). */
-export interface PedidoArchivo {
-  id: string;
-  /** Nombre con el que está guardado en el archivo. */
-  archivo: string;
-  carrera: string;
-  materia: string | null;
-  titulo: string;
-  anio: number | null;
-  paginas: number;
-  /** En bytes. */
-  tamano: number;
-  cantidad: number;
-  primerPedido: string;
 }
 
 /** Respuesta de `GET /api/material/pedidos/listos` (`PedidoListoDto`). */
